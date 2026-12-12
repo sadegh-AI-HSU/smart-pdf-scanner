@@ -2,7 +2,7 @@
 const translations = {
     fa: {
         subtitle: 'اسکن، OCR، تبدیل به PDF',
-        scanner: 'اسکنر', templates: 'قالب‌ها', ocr: 'OCR', history: 'تاریخچه',
+        scanner: 'اسکنر', templates: 'قالب‌ها', ocr: 'OCR', voice: 'صدا', textToPdf: 'متن به PDF', history: 'تاریخچه',
         dragDrop: 'عکس‌ها را بکشید و رها کنید', or: 'یا',
         gallery: 'انتخاب از گالری', camera: 'دوربین', photos: 'عکس',
         clearAll: '🗑️ حذف همه', pdfSettings: '⚙️ تنظیمات PDF',
@@ -29,9 +29,26 @@ const translations = {
         selectTextImage: 'عکس حاوی متن را انتخاب کنید',
         selectImage: 'انتخاب عکس', extractedText: '📝 متن استخراج شده:',
         accuracy: 'دقت:', copyText: '📋 کپی متن', shareText: '📤 ارسال متن',
+        voiceTitle: '🎤 تبدیل صدا به متن',
+        voiceLanguage: '🌐 زبان گفتار:',
+        startRecord: 'شروع ضبط', stopRecord: 'توقف ضبط',
+        readyToRecord: 'آماده ضبط صدا...',
+        transcribedText: '📝 متن تبدیل شده:',
+        clearText: '🗑️ پاک کردن',
+        voiceInfo: '💡 نکته: برای بهترین نتیجه، در محیط ساکت صحبت کنید. این قابلیت در مرورگر Chrome بهترین عملکرد را دارد.',
+        noSpeech: 'صدایی تشخیص داده نشد. دوباره تلاش کنید.',
+        noMic: 'میکروفون پیدا نشد.',
+        micDenied: 'دسترسی به میکروفون رد شد.',
+        networkError: 'خطای شبکه. اینترنت را چک کنید.',
+        notSupported: 'مرورگر شما پشتیبانی نمی‌کند. لطفاً از Chrome استفاده کنید.',
+        textToPdfTitle: '📝 تبدیل متن به PDF',
+        enterText: '✍️ متن خود را وارد کنید:',
+        fontSize: '🔤 اندازه فونت:',
+        textColor: '🎨 رنگ متن:',
+        textBgColor: '🖼️ رنگ پس‌زمینه:',
+        convertTextToPdf: 'تبدیل متن به PDF',
         pdfHistory: '📚 تاریخچه PDFها',
         noPdfYet: 'هنوز PDFی ساخته نشده است',
-        footer: 'ساخته شده با ❤️ برای کاربران ایتا',
         selectAtLeastOne: 'لطفاً حداقل یک عکس انتخاب کنید!',
         error: 'خطا:', pdfSuccess: '✅ PDF با موفقیت ساخته شد!',
         pdfError: 'خطا در ساخت PDF:',
@@ -41,13 +58,12 @@ const translations = {
         processing: 'در حال پردازش...', errorOcr: 'خطا:',
         sureDelete: 'آیا مطمئن هستید؟',
         processingImage: 'در حال پردازش تصویر...',
-        enablePassword: '🔐 رمزگذاری PDF',
-        passwordLabel: '🔑 رمز عبور:',
-        shareToEitaa: '📤 ارسال به ایتا'
+        shareToEitaa: '📤 ارسال به ایتا',
+        sdkNotAvailable: '⚠️ اشتراک‌گذاری پشتیبانی نمی‌شود. فایل دانلود شد.'
     },
     en: {
         subtitle: 'Scan, OCR, Convert to PDF',
-        scanner: 'Scanner', templates: 'Templates', ocr: 'OCR', history: 'History',
+        scanner: 'Scanner', templates: 'Templates', ocr: 'OCR', voice: 'Voice', textToPdf: 'Text to PDF', history: 'History',
         dragDrop: 'Drag & drop images here', or: 'or',
         gallery: 'Select from Gallery', camera: 'Camera', photos: 'Photos',
         clearAll: '🗑️ Clear All', pdfSettings: '⚙️ PDF Settings',
@@ -74,9 +90,26 @@ const translations = {
         selectTextImage: 'Select image with text',
         selectImage: 'Select Image', extractedText: '📝 Extracted Text:',
         accuracy: 'Accuracy:', copyText: '📋 Copy Text', shareText: '📤 Share Text',
+        voiceTitle: '🎤 Speech to Text',
+        voiceLanguage: '🌐 Speech Language:',
+        startRecord: 'Start Recording', stopRecord: 'Stop Recording',
+        readyToRecord: 'Ready to record...',
+        transcribedText: '📝 Transcribed Text:',
+        clearText: '🗑️ Clear',
+        voiceInfo: '💡 Tip: For best results, speak in a quiet environment. This feature works best in Chrome browser.',
+        noSpeech: 'No speech detected. Try again.',
+        noMic: 'Microphone not found.',
+        micDenied: 'Microphone access denied.',
+        networkError: 'Network error. Check your internet.',
+        notSupported: 'Your browser does not support this. Please use Chrome.',
+        textToPdfTitle: '📝 Text to PDF Converter',
+        enterText: '✍️ Enter your text:',
+        fontSize: '🔤 Font Size:',
+        textColor: '🎨 Text Color:',
+        textBgColor: '🖼️ Background Color:',
+        convertTextToPdf: 'Convert Text to PDF',
         pdfHistory: '📚 PDF History',
         noPdfYet: 'No PDF created yet',
-        footer: 'Made with ❤️ for Eitaa App Contest',
         selectAtLeastOne: 'Please select at least one image!',
         error: 'Error:', pdfSuccess: '✅ PDF created successfully!',
         pdfError: 'Error creating PDF:',
@@ -86,9 +119,8 @@ const translations = {
         processing: 'Processing...', errorOcr: 'Error:',
         sureDelete: 'Are you sure?',
         processingImage: 'Processing image...',
-        enablePassword: '🔐 Encrypt PDF',
-        passwordLabel: '🔑 Password:',
-        shareToEitaa: '📤 Send to Eitaa'
+        shareToEitaa: '📤 Send to Eitaa',
+        sdkNotAvailable: '⚠️ Sharing not supported. File downloaded.'
     }
 };
 
@@ -116,9 +148,11 @@ let invoiceItems = [{ name: '', qty: 1, price: 0 }];
 let profilePhoto = null;
 let backgroundImage = null;
 let backgroundColor = '#e8f4f8';
-let lastGeneratedBlob = null; // ذخیره Blob برای اشتراک گذاری
+let lastGeneratedBlob = null;
+let textGeneratedPdf = null;
+let textGeneratedPdfName = '';
 
-// ===== عکس‌های پیش‌فرض بر اساس جنسیت =====
+// ===== عکس‌های پیش‌فرض =====
 const defaultPhotos = {
     male: 'data:image/svg+xml;base64,' + btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><rect width="200" height="200" fill="#4A90E2"/><circle cx="100" cy="75" r="40" fill="#FFF"/><path d="M 40 180 Q 40 120 100 120 Q 160 120 160 180 L 160 200 L 40 200 Z" fill="#FFF"/></svg>`),
     female: 'data:image/svg+xml;base64,' + btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><rect width="200" height="200" fill="#E91E63"/><circle cx="100" cy="75" r="40" fill="#FFF"/><path d="M 30 180 Q 30 110 100 110 Q 170 110 170 180 L 170 200 L 30 200 Z" fill="#FFF"/><path d="M 60 50 Q 100 20 140 50 Q 150 70 140 90 Q 100 70 60 90 Q 50 70 60 50 Z" fill="#FFF"/></svg>`)
@@ -146,8 +180,6 @@ const downloadBtn = document.getElementById('downloadBtn');
 const resetBtn = document.getElementById('resetBtn');
 const themeToggle = document.getElementById('themeToggle');
 const langSelect = document.getElementById('langSelect');
-const enablePassword = document.getElementById('enablePassword');
-const passwordGroup = document.getElementById('passwordGroup');
 
 // ===== مدیریت زبان =====
 langSelect.addEventListener('change', (e) => {
@@ -161,11 +193,6 @@ if (savedLang) {
     langSelect.value = currentLang;
     updateTranslations();
 }
-
-// ===== نمایش/مخفی کردن رمز عبور =====
-enablePassword.addEventListener('change', () => {
-    passwordGroup.style.display = enablePassword.checked ? 'block' : 'none';
-});
 
 // ===== مدیریت تب‌ها =====
 document.querySelectorAll('.menu-btn').forEach(btn => {
@@ -205,7 +232,7 @@ uploadArea.addEventListener('drop', (e) => {
 fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
 cameraInput.addEventListener('change', (e) => handleFiles(e.target.files));
 
-// ===== پردازش تصویر با اصلاح EXIF Orientation =====
+// ===== پردازش تصویر =====
 async function processImageWithOrientation(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -319,7 +346,7 @@ clearBtn.addEventListener('click', () => {
     if (confirm(t('sureDelete'))) { images = []; updateUI(); }
 });
 
-// ===== تابع اشتراک گذاری عمومی =====
+// ===== اشتراک‌گذاری =====
 async function shareFile(blob, fileName) {
     const file = new File([blob], fileName, { type: blob.type });
     
@@ -330,28 +357,22 @@ async function shareFile(blob, fileName) {
                 title: 'Smart PDF Scanner',
                 text: t('pdfCreated')
             });
-        } catch (err) {
-            console.log('Share canceled or failed', err);
-        }
+        } catch (err) { console.log('Share canceled', err); }
     } else {
-        // اگر مرورگر پشتیبانی نکرد، دانلود کن
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
         a.download = fileName;
         a.click();
         URL.revokeObjectURL(url);
-        alert(t('sdkNotAvailable') || 'فایل دانلود شد.');
+        alert(t('sdkNotAvailable'));
     }
 }
 
 async function shareText(text) {
     if (navigator.share) {
         try {
-            await navigator.share({
-                title: 'Extracted Text',
-                text: text
-            });
+            await navigator.share({ title: 'Text', text: text });
         } catch (err) { console.log('Share canceled', err); }
     } else {
         navigator.clipboard.writeText(text).then(() => alert(t('textCopied')));
@@ -365,13 +386,6 @@ convertBtn.addEventListener('click', async () => {
     const fileName = document.getElementById('fileName').value.trim() || 'document';
     const pageSize = document.getElementById('pageSize').value;
     const orientation = document.getElementById('orientation').value;
-    const hasPassword = enablePassword.checked;
-    const password = document.getElementById('pdfPassword').value;
-
-    if (hasPassword && !password) {
-        alert(t('fillRequired') + ' "' + t('passwordLabel') + '" ' + t('fillRequiredEnd'));
-        return;
-    }
 
     progressContainer.style.display = 'block';
     actionSection.style.display = 'none';
@@ -427,12 +441,8 @@ convertBtn.addEventListener('click', async () => {
         }
 
         generatedPdfName = `${fileName}.pdf`;
-        
-        // نکته: jsPDF استاندارد رمزگذاری ندارد، اما Blob را ذخیره می‌کنیم
-        // برای رمزگذاری واقعی نیاز به کتابخانه pdf-lib است که حجم را زیاد می‌کند.
-        // اینجا فقط Blob را آماده می‌کنیم.
         generatedPdf = pdf.output('blob');
-        lastGeneratedBlob = generatedPdf; // ذخیره برای اشتراک گذاری
+        lastGeneratedBlob = generatedPdf;
         
         const sizeMB = (generatedPdf.size / (1024 * 1024)).toFixed(2);
         resultInfo.textContent = `${t('pdfCreated')} - ${sizeMB} MB`;
@@ -469,7 +479,6 @@ downloadBtn.addEventListener('click', () => {
     }
 });
 
-// دکمه اشتراک گذاری اسکنر
 document.getElementById('shareBtnScanner').addEventListener('click', () => {
     if (lastGeneratedBlob) {
         shareFile(lastGeneratedBlob, generatedPdfName);
@@ -482,9 +491,6 @@ resetBtn.addEventListener('click', () => {
     generatedPdfName = '';
     lastGeneratedBlob = null;
     document.getElementById('fileName').value = 'document';
-    enablePassword.checked = false;
-    passwordGroup.style.display = 'none';
-    document.getElementById('pdfPassword').value = '';
     updateUI();
 });
 
@@ -527,7 +533,6 @@ copyTextBtn.addEventListener('click', () => {
     navigator.clipboard.writeText(ocrText.textContent).then(() => alert(t('textCopied')));
 });
 
-// دکمه اشتراک گذاری متن OCR
 shareTextBtn.addEventListener('click', () => {
     const text = ocrText.textContent;
     if (text && text !== t('processing') && text !== t('noTextFound')) {
@@ -798,7 +803,7 @@ function updateInvoiceItem(index, field, value) {
     invoiceItems[index][field] = field === 'name' ? value : parseFloat(value) || 0;
 }
 
-// ===== تاریخ شمسی درست =====
+// ===== تاریخ شمسی =====
 function getFormattedDate(dateStr) {
     if (!dateStr) return '';
     const dateType = document.getElementById('dateType').value;
@@ -900,11 +905,9 @@ async function generateTemplatePDF() {
         const blob = pdf.output('blob');
         const fileName = `${currentTemplate}_${Date.now()}.pdf`;
         
-        // ذخیره Blob برای اشتراک گذاری
         lastGeneratedBlob = blob;
         generatedPdfName = fileName;
         
-        // دانلود خودکار + نمایش دکمه اشتراک
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -915,7 +918,6 @@ async function generateTemplatePDF() {
         confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
         addToHistory(currentTemplate, (blob.size / (1024 * 1024)).toFixed(2), 1);
         
-        // نمایش پیام موفقیت با گزینه اشتراک
         if (confirm(t('pdfSuccess') + '\n\n' + t('shareToEitaa') + '?')) {
             shareFile(blob, fileName);
         }
@@ -1097,6 +1099,305 @@ function getTemplateHTML(templateName, data, lang, primaryColor) {
                 </div>
             `;
     }
+}
+
+// ===== تبدیل صدا به متن =====
+const recordBtn = document.getElementById('recordBtn');
+const voiceStatus = document.getElementById('voiceStatus');
+const voiceText = document.getElementById('voiceText');
+const voiceInterim = document.getElementById('voiceInterim');
+const voiceResult = document.getElementById('voiceResult');
+const voiceLang = document.getElementById('voiceLang');
+const copyVoiceBtn = document.getElementById('copyVoiceBtn');
+const shareVoiceBtn = document.getElementById('shareVoiceBtn');
+const clearVoiceBtn = document.getElementById('clearVoiceBtn');
+
+let recognition = null;
+let isRecording = false;
+let finalTranscript = '';
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+if (!SpeechRecognition) {
+    if (recordBtn) {
+        recordBtn.disabled = true;
+        recordBtn.style.opacity = '0.5';
+        voiceStatus.innerHTML = '<span style="color: var(--danger);">⚠️ مرورگر شما از تبدیل صدا پشتیبانی نمی‌کند. لطفاً از Chrome استفاده کنید.</span>';
+    }
+} else {
+    recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+        isRecording = true;
+        recordBtn.classList.add('recording');
+        recordBtn.querySelector('.record-text').textContent = t('stopRecord');
+        recordBtn.querySelector('.record-icon').textContent = '⏹️';
+        voiceStatus.classList.add('active');
+        voiceStatus.innerHTML = '<span>🔴 در حال ضبط... صحبت کنید</span>';
+        voiceResult.style.display = 'block';
+    };
+
+    recognition.onend = () => {
+        isRecording = false;
+        recordBtn.classList.remove('recording');
+        recordBtn.querySelector('.record-text').textContent = t('startRecord');
+        recordBtn.querySelector('.record-icon').textContent = '🎤';
+        voiceStatus.classList.remove('active');
+        voiceStatus.innerHTML = '<span>' + t('readyToRecord') + '</span>';
+        voiceInterim.textContent = '';
+    };
+
+    recognition.onerror = (event) => {
+        console.error('Speech recognition error:', event.error);
+        let errorMsg = '';
+        switch (event.error) {
+            case 'no-speech': errorMsg = t('noSpeech'); break;
+            case 'audio-capture': errorMsg = t('noMic'); break;
+            case 'not-allowed': errorMsg = t('micDenied'); break;
+            case 'network': errorMsg = t('networkError'); break;
+            default: errorMsg = t('error') + ' ' + event.error;
+        }
+        voiceStatus.innerHTML = '<span style="color: var(--danger);">⚠️ ' + errorMsg + '</span>';
+        if (isRecording) {
+            recognition.stop();
+        }
+    };
+
+    recognition.onresult = (event) => {
+        let interimTranscript = '';
+        
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+            const transcript = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+                finalTranscript += transcript + ' ';
+            } else {
+                interimTranscript += transcript;
+            }
+        }
+        
+        voiceText.textContent = finalTranscript.trim();
+        voiceInterim.textContent = interimTranscript;
+        
+        voiceText.scrollTop = voiceText.scrollHeight;
+    };
+}
+
+if (recordBtn) {
+    recordBtn.addEventListener('click', () => {
+        if (!recognition) {
+            alert(t('notSupported'));
+            return;
+        }
+
+        if (isRecording) {
+            recognition.stop();
+        } else {
+            finalTranscript = voiceText.textContent.trim();
+            recognition.lang = voiceLang.value;
+            try {
+                recognition.start();
+            } catch (e) {
+                console.error('Error starting recognition:', e);
+            }
+        }
+    });
+}
+
+if (voiceLang) {
+    voiceLang.addEventListener('change', () => {
+        if (isRecording) {
+            recognition.stop();
+            setTimeout(() => {
+                recognition.lang = voiceLang.value;
+                recognition.start();
+            }, 300);
+        }
+    });
+}
+
+if (copyVoiceBtn) {
+    copyVoiceBtn.addEventListener('click', () => {
+        const text = voiceText.textContent.trim();
+        if (text) {
+            navigator.clipboard.writeText(text).then(() => alert(t('textCopied')));
+        }
+    });
+}
+
+if (shareVoiceBtn) {
+    shareVoiceBtn.addEventListener('click', () => {
+        const text = voiceText.textContent.trim();
+        if (text) {
+            shareText(text);
+        }
+    });
+}
+
+if (clearVoiceBtn) {
+    clearVoiceBtn.addEventListener('click', () => {
+        if (confirm(t('sureDelete'))) {
+            finalTranscript = '';
+            voiceText.textContent = '';
+            voiceInterim.textContent = '';
+        }
+    });
+}
+
+// ===== تبدیل متن به PDF =====
+const textInput = document.getElementById('textInput');
+const textFileName = document.getElementById('textFileName');
+const textFontSize = document.getElementById('textFontSize');
+const textColor = document.getElementById('textColor');
+const textBgColor = document.getElementById('textBgColor');
+const convertTextBtn = document.getElementById('convertTextBtn');
+const textProgressContainer = document.getElementById('textProgressContainer');
+const textProgressFill = document.getElementById('textProgressFill');
+const textProgressText = document.getElementById('textProgressText');
+const textResultSection = document.getElementById('textResultSection');
+const textResultInfo = document.getElementById('textResultInfo');
+const textDownloadBtn = document.getElementById('textDownloadBtn');
+const textShareBtn = document.getElementById('textShareBtn');
+const textResetBtn = document.getElementById('textResetBtn');
+
+if (textColor) {
+    textColor.addEventListener('input', (e) => {
+        document.getElementById('textColorValue').textContent = e.target.value;
+    });
+}
+
+if (textBgColor) {
+    textBgColor.addEventListener('input', (e) => {
+        document.getElementById('textBgColorValue').textContent = e.target.value;
+    });
+}
+
+if (convertTextBtn) {
+    convertTextBtn.addEventListener('click', async () => {
+        const text = textInput.value.trim();
+        if (!text) {
+            alert(t('fillRequired') + ' "' + (t('enterText') || 'متن') + '" ' + t('fillRequiredEnd'));
+            textInput.focus();
+            return;
+        }
+
+        const fileName = textFileName.value.trim() || 'text-document';
+        const fontSize = parseInt(textFontSize.value);
+        const color = textColor.value;
+        const bgColor = textBgColor.value;
+
+        textProgressContainer.style.display = 'block';
+        convertTextBtn.style.display = 'none';
+        textResultSection.style.display = 'none';
+        textProgressText.textContent = t('converting');
+        textProgressFill.style.width = '50%';
+
+        try {
+            const isFa = currentLang === 'fa';
+            const dir = isFa ? 'rtl' : 'ltr';
+            const fontFamily = "'Vazirmatn', Tahoma, Arial, sans-serif";
+
+            const htmlContent = `
+                <div style="direction: ${dir}; font-family: ${fontFamily}; padding: 40px; background: ${bgColor}; min-height: 1100px; box-sizing: border-box;">
+                    <div style="background: rgba(255,255,255,0.5); padding: 30px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                        <div style="color: ${color}; font-size: ${fontSize}px; line-height: 2; white-space: pre-wrap; word-wrap: break-word;">${text.replace(/\n/g, '<br>')}</div>
+                    </div>
+                </div>
+            `;
+
+            const container = document.createElement('div');
+            container.style.position = 'absolute';
+            container.style.left = '-9999px';
+            container.style.top = '0';
+            container.style.zIndex = '-1';
+            container.innerHTML = htmlContent;
+            document.body.appendChild(container);
+
+            await document.fonts.ready;
+            await new Promise(resolve => setTimeout(resolve, 500));
+
+            const canvas = await html2canvas(container, {
+                scale: 2,
+                useCORS: true,
+                allowTaint: true,
+                backgroundColor: bgColor,
+                logging: false
+            });
+
+            document.body.removeChild(container);
+
+            const { jsPDF } = window.jspdf;
+            const imgData = canvas.toDataURL('image/png');
+            
+            const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            const imgWidth = 210;
+            const imgHeight = (canvas.height * imgWidth) / canvas.width;
+            
+            const pageHeight = 297;
+            let heightLeft = imgHeight;
+            let position = 0;
+
+            pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+            heightLeft -= pageHeight;
+
+            while (heightLeft > 0) {
+                position = heightLeft - imgHeight;
+                pdf.addPage();
+                pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                heightLeft -= pageHeight;
+            }
+
+            textGeneratedPdfName = `${fileName}.pdf`;
+            textGeneratedPdf = pdf.output('blob');
+            
+            const sizeMB = (textGeneratedPdf.size / (1024 * 1024)).toFixed(2);
+            textResultInfo.textContent = `${t('pdfCreated')} - ${sizeMB} MB`;
+            textProgressContainer.style.display = 'none';
+            textResultSection.style.display = 'block';
+            convertTextBtn.style.display = 'flex';
+
+            confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+            addToHistory(fileName, sizeMB, 1);
+        } catch (error) {
+            console.error('Error:', error);
+            alert(t('pdfError') + ' ' + error.message);
+            textProgressContainer.style.display = 'none';
+            convertTextBtn.style.display = 'flex';
+        }
+    });
+}
+
+if (textDownloadBtn) {
+    textDownloadBtn.addEventListener('click', () => {
+        if (textGeneratedPdf) {
+            const url = URL.createObjectURL(textGeneratedPdf);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = textGeneratedPdfName;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+    });
+}
+
+if (textShareBtn) {
+    textShareBtn.addEventListener('click', () => {
+        if (textGeneratedPdf) {
+            shareFile(textGeneratedPdf, textGeneratedPdfName);
+        }
+    });
+}
+
+if (textResetBtn) {
+    textResetBtn.addEventListener('click', () => {
+        textInput.value = '';
+        textGeneratedPdf = null;
+        textGeneratedPdfName = '';
+        textFileName.value = 'text-document';
+        textResultSection.style.display = 'none';
+    });
 }
 
 updateUI();
