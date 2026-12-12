@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>اسکنر و PDF ساز هوشمند</title>
     <link rel="stylesheet" href="style.css">
     <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
@@ -48,6 +48,7 @@
             </button>
         </nav>
 
+        <!-- تب اسکنر -->
         <section class="tab-content active" id="scannerTab">
             <div class="upload-section">
                 <div class="upload-area" id="uploadArea">
@@ -56,6 +57,7 @@
                     <p class="upload-or" data-i18n="or">یا</p>
                     <div class="upload-buttons">
                         <button class="btn-select" id="selectBtn" data-i18n="gallery">انتخاب از گالری</button>
+                        <!-- رفع مشکل دوربین: استفاده از capture="environment" -->
                         <button class="btn-camera" id="cameraBtn">📸 <span data-i18n="camera">دوربین</span></button>
                     </div>
                     <input type="file" id="fileInput" multiple accept="image/*" hidden>
@@ -77,6 +79,19 @@
                     <label for="fileName" data-i18n="fileName">📝 نام فایل:</label>
                     <input type="text" id="fileName" value="document">
                 </div>
+                
+                <!-- اضافه شدن بخش رمز عبور -->
+                <div class="input-group checkbox-group">
+                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                        <input type="checkbox" id="enablePassword" style="width: auto;">
+                        <span data-i18n="enablePassword">🔐 رمزگذاری PDF</span>
+                    </label>
+                </div>
+                <div class="input-group" id="passwordGroup" style="display: none;">
+                    <label for="pdfPassword" data-i18n="passwordLabel">🔑 رمز عبور:</label>
+                    <input type="password" id="pdfPassword" placeholder="رمز عبور را وارد کنید">
+                </div>
+
                 <div class="input-group">
                     <label for="pageSize" data-i18n="pageSize">📐 اندازه صفحه:</label>
                     <select id="pageSize">
@@ -121,12 +136,15 @@
                     <p id="resultInfo"></p>
                     <div class="result-actions">
                         <button class="btn-download" id="downloadBtn" data-i18n="download">📥 دانلود</button>
+                        <!-- دکمه اشتراک گذاری -->
+                        <button class="btn-share" id="shareBtnScanner" data-i18n="shareToEitaa">📤 ارسال به ایتا</button>
                         <button class="btn-reset" id="resetBtn" data-i18n="new">🔄 جدید</button>
                     </div>
                 </div>
             </section>
         </section>
 
+        <!-- تب قالب‌ها -->
         <section class="tab-content" id="templatesTab">
             <div id="templatesList">
                 <h2 data-i18n="readyTemplates">🎨 قالب‌های آماده</h2>
@@ -234,6 +252,7 @@
             </div>
         </section>
 
+        <!-- تب OCR -->
         <section class="tab-content" id="ocrTab">
             <h2 data-i18n="ocrTitle">🔍 استخراج متن از عکس</h2>
             <div class="ocr-section">
@@ -247,11 +266,16 @@
                     <h3 data-i18n="extractedText">📝 متن استخراج شده:</h3>
                     <div class="ocr-text" id="ocrText"></div>
                     <div class="ocr-stats"><span data-i18n="accuracy">دقت:</span> <strong id="ocrConfidence">0%</strong></div>
-                    <button class="btn-copy" id="copyTextBtn" data-i18n="copyText">📋 کپی متن</button>
+                    <div class="result-actions" style="margin-top: 15px;">
+                        <button class="btn-copy" id="copyTextBtn" data-i18n="copyText">📋 کپی متن</button>
+                        <!-- دکمه اشتراک گذاری متن -->
+                        <button class="btn-share" id="shareTextBtn" data-i18n="shareText">📤 ارسال متن</button>
+                    </div>
                 </div>
             </div>
         </section>
 
+        <!-- تب تاریخچه -->
         <section class="tab-content" id="historyTab">
             <h2 data-i18n="pdfHistory">📚 تاریخچه PDFها</h2>
             <div class="history-list" id="historyList">

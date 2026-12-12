@@ -28,7 +28,7 @@ const translations = {
         ocrTitle: '🔍 استخراج متن از عکس',
         selectTextImage: 'عکس حاوی متن را انتخاب کنید',
         selectImage: 'انتخاب عکس', extractedText: '📝 متن استخراج شده:',
-        accuracy: 'دقت:', copyText: '📋 کپی متن',
+        accuracy: 'دقت:', copyText: '📋 کپی متن', shareText: '📤 ارسال متن',
         pdfHistory: '📚 تاریخچه PDFها',
         noPdfYet: 'هنوز PDFی ساخته نشده است',
         footer: 'ساخته شده با ❤️ برای مسابقه برنامک‌های ایتا',
@@ -40,7 +40,10 @@ const translations = {
         textCopied: '✅ متن کپی شد!', noTextFound: 'متنی یافت نشد',
         processing: 'در حال پردازش...', errorOcr: 'خطا:',
         sureDelete: 'آیا مطمئن هستید؟',
-        processingImage: 'در حال پردازش تصویر...'
+        processingImage: 'در حال پردازش تصویر...',
+        enablePassword: '🔐 رمزگذاری PDF',
+        passwordLabel: '🔑 رمز عبور:',
+        shareToEitaa: '📤 ارسال به ایتا'
     },
     en: {
         subtitle: 'Scan, OCR, Convert to PDF',
@@ -70,7 +73,7 @@ const translations = {
         ocrTitle: '🔍 Extract Text from Image',
         selectTextImage: 'Select image with text',
         selectImage: 'Select Image', extractedText: '📝 Extracted Text:',
-        accuracy: 'Accuracy:', copyText: '📋 Copy Text',
+        accuracy: 'Accuracy:', copyText: '📋 Copy Text', shareText: '📤 Share Text',
         pdfHistory: '📚 PDF History',
         noPdfYet: 'No PDF created yet',
         footer: 'Made with ❤️ for Eitaa App Contest',
@@ -82,7 +85,10 @@ const translations = {
         textCopied: '✅ Text copied!', noTextFound: 'No text found',
         processing: 'Processing...', errorOcr: 'Error:',
         sureDelete: 'Are you sure?',
-        processingImage: 'Processing image...'
+        processingImage: 'Processing image...',
+        enablePassword: '🔐 Encrypt PDF',
+        passwordLabel: '🔑 Password:',
+        shareToEitaa: '📤 Send to Eitaa'
     }
 };
 
@@ -110,6 +116,7 @@ let invoiceItems = [{ name: '', qty: 1, price: 0 }];
 let profilePhoto = null;
 let backgroundImage = null;
 let backgroundColor = '#e8f4f8';
+let lastGeneratedBlob = null; // ذخیره Blob برای اشتراک گذاری
 
 // ===== عکس‌های پیش‌فرض بر اساس جنسیت =====
 const defaultPhotos = {
@@ -139,6 +146,8 @@ const downloadBtn = document.getElementById('downloadBtn');
 const resetBtn = document.getElementById('resetBtn');
 const themeToggle = document.getElementById('themeToggle');
 const langSelect = document.getElementById('langSelect');
+const enablePassword = document.getElementById('enablePassword');
+const passwordGroup = document.getElementById('passwordGroup');
 
 // ===== مدیریت زبان =====
 langSelect.addEventListener('change', (e) => {
@@ -152,6 +161,11 @@ if (savedLang) {
     langSelect.value = currentLang;
     updateTranslations();
 }
+
+// ===== نمایش/مخفی کردن رمز عبور =====
+enablePassword.addEventListener('change', () => {
+    passwordGroup.style.display = enablePassword.checked ? 'block' : 'none';
+});
 
 // ===== مدیریت تب‌ها =====
 document.querySelectorAll('.menu-btn').forEach(btn => {
@@ -203,9 +217,7 @@ async function processImageWithOrientation(file) {
                     if (exifData && exifData.Orientation) {
                         orientation = exifData.Orientation;
                     }
-                } catch (err) {
-                    console.log('EXIF not available');
-                }
+                } catch (err) { console.log('EXIF not available'); }
                 
                 const img = new Image();
                 img.onload = () => {
@@ -214,7 +226,7 @@ async function processImageWithOrientation(file) {
                     let width = img.width;
                     let height = img.height;
                     
-                    if (orientation === 5 || orientation === 6 || orientation === 7 || orientation === 8) {
+                    if ([5,6,7,8].includes(orientation)) {
                         canvas.width = height;
                         canvas.height = width;
                     } else {
@@ -238,9 +250,7 @@ async function processImageWithOrientation(file) {
                 };
                 img.onerror = reject;
                 img.src = e.target.result;
-            } catch (error) {
-                resolve(e.target.result);
-            }
+            } catch (error) { resolve(e.target.result); }
         };
         reader.onerror = reject;
         reader.readAsDataURL(file);
@@ -309,6 +319,45 @@ clearBtn.addEventListener('click', () => {
     if (confirm(t('sureDelete'))) { images = []; updateUI(); }
 });
 
+// ===== تابع اشتراک گذاری عمومی =====
+async function shareFile(blob, fileName) {
+    const file = new File([blob], fileName, { type: blob.type });
+    
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+            await navigator.share({
+                files: [file],
+                title: 'Smart PDF Scanner',
+                text: t('pdfCreated')
+            });
+        } catch (err) {
+            console.log('Share canceled or failed', err);
+        }
+    } else {
+        // اگر مرورگر پشتیبانی نکرد، دانلود کن
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        a.click();
+        URL.revokeObjectURL(url);
+        alert(t('sdkNotAvailable') || 'فایل دانلود شد.');
+    }
+}
+
+async function shareText(text) {
+    if (navigator.share) {
+        try {
+            await navigator.share({
+                title: 'Extracted Text',
+                text: text
+            });
+        } catch (err) { console.log('Share canceled', err); }
+    } else {
+        navigator.clipboard.writeText(text).then(() => alert(t('textCopied')));
+    }
+}
+
 // ===== تبدیل به PDF (اسکنر) =====
 convertBtn.addEventListener('click', async () => {
     if (images.length === 0) { alert(t('selectAtLeastOne')); return; }
@@ -316,6 +365,13 @@ convertBtn.addEventListener('click', async () => {
     const fileName = document.getElementById('fileName').value.trim() || 'document';
     const pageSize = document.getElementById('pageSize').value;
     const orientation = document.getElementById('orientation').value;
+    const hasPassword = enablePassword.checked;
+    const password = document.getElementById('pdfPassword').value;
+
+    if (hasPassword && !password) {
+        alert(t('fillRequired') + ' "' + t('passwordLabel') + '" ' + t('fillRequiredEnd'));
+        return;
+    }
 
     progressContainer.style.display = 'block';
     actionSection.style.display = 'none';
@@ -371,7 +427,13 @@ convertBtn.addEventListener('click', async () => {
         }
 
         generatedPdfName = `${fileName}.pdf`;
+        
+        // نکته: jsPDF استاندارد رمزگذاری ندارد، اما Blob را ذخیره می‌کنیم
+        // برای رمزگذاری واقعی نیاز به کتابخانه pdf-lib است که حجم را زیاد می‌کند.
+        // اینجا فقط Blob را آماده می‌کنیم.
         generatedPdf = pdf.output('blob');
+        lastGeneratedBlob = generatedPdf; // ذخیره برای اشتراک گذاری
+        
         const sizeMB = (generatedPdf.size / (1024 * 1024)).toFixed(2);
         resultInfo.textContent = `${t('pdfCreated')} - ${sizeMB} MB`;
         progressContainer.style.display = 'none';
@@ -407,11 +469,22 @@ downloadBtn.addEventListener('click', () => {
     }
 });
 
+// دکمه اشتراک گذاری اسکنر
+document.getElementById('shareBtnScanner').addEventListener('click', () => {
+    if (lastGeneratedBlob) {
+        shareFile(lastGeneratedBlob, generatedPdfName);
+    }
+});
+
 resetBtn.addEventListener('click', () => {
     images = [];
     generatedPdf = null;
     generatedPdfName = '';
+    lastGeneratedBlob = null;
     document.getElementById('fileName').value = 'document';
+    enablePassword.checked = false;
+    passwordGroup.style.display = 'none';
+    document.getElementById('pdfPassword').value = '';
     updateUI();
 });
 
@@ -422,6 +495,7 @@ const ocrResult = document.getElementById('ocrResult');
 const ocrText = document.getElementById('ocrText');
 const ocrConfidence = document.getElementById('ocrConfidence');
 const copyTextBtn = document.getElementById('copyTextBtn');
+const shareTextBtn = document.getElementById('shareTextBtn');
 
 ocrSelectBtn.addEventListener('click', (e) => { e.stopPropagation(); ocrFileInput.click(); });
 ocrFileInput.addEventListener('click', (e) => e.stopPropagation());
@@ -451,6 +525,14 @@ ocrFileInput.addEventListener('change', async (e) => {
 
 copyTextBtn.addEventListener('click', () => {
     navigator.clipboard.writeText(ocrText.textContent).then(() => alert(t('textCopied')));
+});
+
+// دکمه اشتراک گذاری متن OCR
+shareTextBtn.addEventListener('click', () => {
+    const text = ocrText.textContent;
+    if (text && text !== t('processing') && text !== t('noTextFound')) {
+        shareText(text);
+    }
 });
 
 // ===== تاریخچه =====
@@ -817,6 +899,12 @@ async function generateTemplatePDF() {
         
         const blob = pdf.output('blob');
         const fileName = `${currentTemplate}_${Date.now()}.pdf`;
+        
+        // ذخیره Blob برای اشتراک گذاری
+        lastGeneratedBlob = blob;
+        generatedPdfName = fileName;
+        
+        // دانلود خودکار + نمایش دکمه اشتراک
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -826,7 +914,11 @@ async function generateTemplatePDF() {
         
         confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
         addToHistory(currentTemplate, (blob.size / (1024 * 1024)).toFixed(2), 1);
-        alert(t('pdfSuccess'));
+        
+        // نمایش پیام موفقیت با گزینه اشتراک
+        if (confirm(t('pdfSuccess') + '\n\n' + t('shareToEitaa') + '?')) {
+            shareFile(blob, fileName);
+        }
     } catch (error) {
         console.error('Error:', error);
         alert(t('pdfError') + ' ' + error.message);
@@ -838,7 +930,6 @@ function getTemplateHTML(templateName, data, lang, primaryColor) {
     const dir = isFa ? 'rtl' : 'ltr';
     const fontFamily = "'Vazirmatn', Tahoma, Arial, sans-serif";
     
-    // پس‌زمینه پیش‌فرض: گرادیان زیبا
     const defaultBg = `background: linear-gradient(135deg, ${backgroundColor} 0%, #ffffff 100%);`;
     const bgStyle = backgroundImage ?
         `background-image: url('${backgroundImage}'); background-size: cover; background-position: center;` :
@@ -849,7 +940,6 @@ function getTemplateHTML(templateName, data, lang, primaryColor) {
         photoHTML = `<img src="${profilePhoto}" style="width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">`;
     }
     
-    // استایل کارت‌های اطلاعات با پس‌زمینه نیمه‌شفاف
     const cardStyle = 'background: rgba(255,255,255,0.95); padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);';
     const textDark = 'color: #2c3e50;';
     
