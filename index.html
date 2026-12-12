@@ -1,0 +1,269 @@
+﻿<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>اسکنر و PDF ساز هوشمند</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://unpkg.com/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jalaali-js@1.2.6/dist/jalaali.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="header-top">
+                <h1>📄 اسکنر هوشمند</h1>
+                <div class="header-actions">
+                    <select id="langSelect" class="lang-select">
+                        <option value="fa">🇮🇷 فارسی</option>
+                        <option value="en">🇬🇧 English</option>
+                    </select>
+                    <button class="theme-toggle" id="themeToggle">🌙</button>
+                </div>
+            </div>
+            <p class="subtitle" data-i18n="subtitle">اسکن، OCR، تبدیل به PDF</p>
+        </header>
+
+        <nav class="main-menu">
+            <button class="menu-btn active" data-tab="scanner">
+                <span class="menu-icon">📷</span>
+                <span data-i18n="scanner">اسکنر</span>
+            </button>
+            <button class="menu-btn" data-tab="templates">
+                <span class="menu-icon">🎨</span>
+                <span data-i18n="templates">قالب‌ها</span>
+            </button>
+            <button class="menu-btn" data-tab="ocr">
+                <span class="menu-icon">🔍</span>
+                <span data-i18n="ocr">OCR</span>
+            </button>
+            <button class="menu-btn" data-tab="history">
+                <span class="menu-icon">📚</span>
+                <span data-i18n="history">تاریخچه</span>
+            </button>
+        </nav>
+
+        <section class="tab-content active" id="scannerTab">
+            <div class="upload-section">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📷</div>
+                    <p class="upload-text" data-i18n="dragDrop">عکس‌ها را بکشید و رها کنید</p>
+                    <p class="upload-or" data-i18n="or">یا</p>
+                    <div class="upload-buttons">
+                        <button class="btn-select" id="selectBtn" data-i18n="gallery">انتخاب از گالری</button>
+                        <button class="btn-camera" id="cameraBtn">📸 <span data-i18n="camera">دوربین</span></button>
+                    </div>
+                    <input type="file" id="fileInput" multiple accept="image/*" hidden>
+                    <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
+                </div>
+            </div>
+
+            <section class="preview-section" id="previewSection" style="display: none;">
+                <div class="section-header">
+                    <h2>🖼️ <span data-i18n="photos">عکس‌ها</span> (<span id="imageCount">0</span>)</h2>
+                    <button class="btn-clear" id="clearBtn" data-i18n="clearAll">🗑️ حذف همه</button>
+                </div>
+                <div class="image-list" id="imageList"></div>
+            </section>
+
+            <section class="settings-section" id="settingsSection" style="display: none;">
+                <h3 data-i18n="pdfSettings">⚙️ تنظیمات PDF</h3>
+                <div class="input-group">
+                    <label for="fileName" data-i18n="fileName">📝 نام فایل:</label>
+                    <input type="text" id="fileName" value="document">
+                </div>
+                <div class="input-group">
+                    <label for="pageSize" data-i18n="pageSize">📐 اندازه صفحه:</label>
+                    <select id="pageSize">
+                        <option value="a4">A4</option>
+                        <option value="letter">Letter</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label for="orientation" data-i18n="orientation">🔄 جهت:</label>
+                    <select id="orientation">
+                        <option value="auto" data-i18n="auto">خودکار</option>
+                        <option value="portrait" data-i18n="portrait">عمودی</option>
+                        <option value="landscape" data-i18n="landscape">افقی</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label for="quality" data-i18n="quality">🎨 کیفیت:</label>
+                    <select id="quality">
+                        <option value="high" data-i18n="high">بالا</option>
+                        <option value="medium" selected data-i18n="medium">متوسط</option>
+                        <option value="low" data-i18n="low">پایین</option>
+                    </select>
+                </div>
+            </section>
+
+            <section class="action-section" id="actionSection" style="display: none;">
+                <button class="btn-convert" id="convertBtn">
+                    <span class="btn-icon">⚡</span>
+                    <span class="btn-text" data-i18n="convertToPdf">تبدیل به PDF</span>
+                </button>
+            </section>
+
+            <div class="progress-container" id="progressContainer" style="display: none;">
+                <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+                <p class="progress-text" id="progressText"></p>
+            </div>
+
+            <section class="result-section" id="resultSection" style="display: none;">
+                <div class="result-box success">
+                    <div class="result-icon">✅</div>
+                    <h3 data-i18n="pdfCreated">PDF ساخته شد!</h3>
+                    <p id="resultInfo"></p>
+                    <div class="result-actions">
+                        <button class="btn-download" id="downloadBtn" data-i18n="download">📥 دانلود</button>
+                        <button class="btn-reset" id="resetBtn" data-i18n="new">🔄 جدید</button>
+                    </div>
+                </div>
+            </section>
+        </section>
+
+        <section class="tab-content" id="templatesTab">
+            <div id="templatesList">
+                <h2 data-i18n="readyTemplates">🎨 قالب‌های آماده</h2>
+                <div class="templates-grid">
+                    <div class="template-card" onclick="openTemplate('resume')">
+                        <div class="template-icon">💼</div>
+                        <h3 data-i18n="resume">رزومه</h3>
+                        <p data-i18n="resumeDesc">CV حرفه‌ای</p>
+                    </div>
+                    <div class="template-card" onclick="openTemplate('invoice')">
+                        <div class="template-icon">🧾</div>
+                        <h3 data-i18n="invoice">فاکتور</h3>
+                        <p data-i18n="invoiceDesc">فاکتور فروش</p>
+                    </div>
+                    <div class="template-card" onclick="openTemplate('card')">
+                        <div class="template-icon">💳</div>
+                        <h3 data-i18n="businessCard">کارت ویزیت</h3>
+                        <p data-i18n="cardDesc">کارت معرفی</p>
+                    </div>
+                    <div class="template-card" onclick="openTemplate('certificate')">
+                        <div class="template-icon">🎓</div>
+                        <h3 data-i18n="certificate">گواهی</h3>
+                        <p data-i18n="certificateDesc">لوح تقدیر</p>
+                    </div>
+                    <div class="template-card" onclick="openTemplate('form')">
+                        <div class="template-icon">📋</div>
+                        <h3 data-i18n="adminForm">فرم اداری</h3>
+                        <p data-i18n="formDesc">فرم رسمی</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="templateForm" style="display: none;">
+                <button class="btn-back" onclick="backToTemplates()">🔙 <span data-i18n="back">بازگشت</span></button>
+                <h3 id="formTitle"></h3>
+                
+                <div class="appearance-settings">
+                    <h4 data-i18n="appearanceSettings">🎨 تنظیمات ظاهری</h4>
+                    <div class="input-group">
+                        <label data-i18n="language">🌐 زبان:</label>
+                        <select id="templateLang" onchange="updateFormLabels()">
+                            <option value="fa">🇮🇷 فارسی</option>
+                            <option value="en">🇬🇧 English</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label data-i18n="dateType">📅 نوع تاریخ:</label>
+                        <select id="dateType">
+                            <option value="shamsi">📅 شمسی</option>
+                            <option value="miladi">📅 میلادی</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label data-i18n="primaryColor">🎨 رنگ اصلی:</label>
+                        <div class="color-picker-wrapper">
+                            <input type="color" id="primaryColor" value="#0088cc">
+                            <span id="colorValue">#0088cc</span>
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label data-i18n="backgroundColor">🎨 رنگ پس‌زمینه:</label>
+                        <div class="color-picker-wrapper">
+                            <input type="color" id="bgColor" value="#e8f4f8">
+                            <span id="bgColorValue">#e8f4f8</span>
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label data-i18n="backgroundImage">🖼️ تصویر پس‌زمینه (اختیاری):</label>
+                        <div class="bg-upload-area">
+                            <input type="file" id="bgImageInput" accept="image/*" hidden>
+                            <button type="button" class="btn-select" onclick="document.getElementById('bgImageInput').click()">
+                                <span data-i18n="uploadBg">انتخاب تصویر</span>
+                            </button>
+                            <button type="button" class="btn-select btn-danger" onclick="clearBgImage()">
+                                <span data-i18n="clearBg">حذف تصویر</span>
+                            </button>
+                            <div id="bgPreview" class="bg-preview"></div>
+                        </div>
+                    </div>
+                    <div class="input-group" id="photoUploadGroup" style="display: none;">
+                        <label data-i18n="gender">👤 جنسیت:</label>
+                        <select id="genderSelect" onchange="useDefaultPhoto()">
+                            <option value="male">👨 مرد</option>
+                            <option value="female">👩 زن</option>
+                        </select>
+                        <label data-i18n="profilePhoto" style="margin-top: 12px;">📷 عکس پرسنلی:</label>
+                        <div class="photo-upload-area">
+                            <input type="file" id="photoInput" accept="image/*" hidden>
+                            <button type="button" class="btn-select" onclick="document.getElementById('photoInput').click()">
+                                <span data-i18n="uploadPhoto">انتخاب عکس</span>
+                            </button>
+                            <button type="button" class="btn-select btn-warning" onclick="useDefaultPhoto()">
+                                <span data-i18n="useDefault">استفاده از پیش‌فرض</span>
+                            </button>
+                            <div id="photoPreview" class="photo-preview"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="formFields"></div>
+                <button class="btn-convert" onclick="generateTemplatePDF()">
+                    <span class="btn-icon">⚡</span>
+                    <span class="btn-text" data-i18n="createPdf">ساخت PDF</span>
+                </button>
+            </div>
+        </section>
+
+        <section class="tab-content" id="ocrTab">
+            <h2 data-i18n="ocrTitle">🔍 استخراج متن از عکس</h2>
+            <div class="ocr-section">
+                <div class="upload-area" id="ocrUploadArea">
+                    <div class="upload-icon">🖼️</div>
+                    <p data-i18n="selectTextImage">عکس حاوی متن را انتخاب کنید</p>
+                    <button class="btn-select" id="ocrSelectBtn" data-i18n="selectImage">انتخاب عکس</button>
+                    <input type="file" id="ocrFileInput" accept="image/*" hidden>
+                </div>
+                <div class="ocr-result" id="ocrResult" style="display: none;">
+                    <h3 data-i18n="extractedText">📝 متن استخراج شده:</h3>
+                    <div class="ocr-text" id="ocrText"></div>
+                    <div class="ocr-stats"><span data-i18n="accuracy">دقت:</span> <strong id="ocrConfidence">0%</strong></div>
+                    <button class="btn-copy" id="copyTextBtn" data-i18n="copyText">📋 کپی متن</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="tab-content" id="historyTab">
+            <h2 data-i18n="pdfHistory">📚 تاریخچه PDFها</h2>
+            <div class="history-list" id="historyList">
+                <p class="empty-history" data-i18n="noPdfYet">هنوز PDFی ساخته نشده است</p>
+            </div>
+        </section>
+
+        <footer class="footer">
+            <p data-i18n="footer">ساخته شده با ❤️ برای مسابقه برنامک‌های ایتا</p>
+        </footer>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
