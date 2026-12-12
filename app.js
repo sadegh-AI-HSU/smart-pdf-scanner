@@ -31,7 +31,7 @@ const translations = {
         accuracy: 'دقت:', copyText: '📋 کپی متن', shareText: '📤 ارسال متن',
         pdfHistory: '📚 تاریخچه PDFها',
         noPdfYet: 'هنوز PDFی ساخته نشده است',
-        footer: 'ساخته شده با ❤️ برای مسابقه برنامک‌های ایتا',
+        footer: 'ساخته شده با ❤️ برای کاربران ایتا',
         selectAtLeastOne: 'لطفاً حداقل یک عکس انتخاب کنید!',
         error: 'خطا:', pdfSuccess: '✅ PDF با موفقیت ساخته شد!',
         pdfError: 'خطا در ساخت PDF:',
