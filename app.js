@@ -191,6 +191,7 @@ if (isEitaaApp) {
 
 // ===== تابع دانلود =====
 // ===== تابع دانلود نهایی (کار در WebView ایتا) =====
+// ===== تابع دانلود نهایی با SDK ایتا =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
@@ -198,19 +199,18 @@ async function downloadFile(blob, fileName) {
     }
     
     console.log('📄 Downloading:', fileName, 'Size:', blob.size);
-    console.log('📱 Mobile:', isMobileDevice, '📦 Eitaa SDK:', isEitaaApp);
     
-    // روش ۱: در WebView ایتا با SDK
+    // اگر در ایتا هستیم
     if (isEitaaApp && window.Eitaa && window.Eitaa.WebApp) {
         const loading = showLoading('⏳ در حال آماده‌سازی فایل...');
         
         try {
-            // آپلود به file.io (CORS باز دارد)
+            // آپلود به file.io
             const file = new File([blob], fileName, { type: blob.type });
             const formData = new FormData();
             formData.append('file', file);
             
-            console.log('📤 Uploading to file.io...');
+            console.log('📤 Uploading...');
             
             const response = await fetch('https://file.io/?expires=1d', {
                 method: 'POST',
@@ -223,44 +223,31 @@ async function downloadFile(blob, fileName) {
             if (data.success && data.link) {
                 console.log('✅ Uploaded:', data.link);
                 
-                // استفاده از SDK ایتا برای دانلود
-                if (typeof window.Eitaa.WebApp.downloadFile === 'function') {
-                    window.Eitaa.WebApp.downloadFile({
-                        url: data.link,
-                        file_name: fileName
-                    });
-                    
-                    alert('✅ فایل در حال دانلود است!\n\nلطفاً پوشه Downloads گوشی را بررسی کنید.');
-                    return;
-                }
+                // اضافه کردن پسوند به URL
+                const urlWithExtension = data.link + '?filename=' + fileName;
                 
-                // fallback: openLink
-                if (typeof window.Eitaa.WebApp.openLink === 'function') {
-                    window.Eitaa.WebApp.openLink(data.link, { try_browser: true });
-                    alert('✅ لینک دانلود باز شد!');
-                    return;
-                }
+                // استفاده از SDK ایتا
+                window.Eitaa.WebApp.downloadFile({
+                    url: urlWithExtension,
+                    file_name: fileName
+                });
                 
-                // fallback نهایی: window.open
-                window.open(data.link, '_blank');
-                alert('✅ لینک دانلود باز شد!');
+                alert('✅ فایل در حال دانلود است!\n\nلطفاً پوشه Downloads را بررسی کنید.');
                 return;
             }
             
             throw new Error('Upload failed');
             
         } catch (e) {
-            console.log('❌ Eitaa download error:', e);
+            console.log('❌ Error:', e);
             hideLoading(document.getElementById('downloadLoading'));
-            
-            // fallback: نمایش لینک
-            showDownloadLink(blob, fileName);
+            alert('❌ خطا در دانلود: ' + e.message + '\n\nلطفاً برنامک را در مرورگر باز کنید.');
         }
         
         return;
     }
     
-    // روش ۲: در مرورگر معمولی - دانلود مستقیم
+    // در مرورگر معمولی: دانلود مستقیم
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
