@@ -141,6 +141,7 @@ function updateTranslations() {
 // ===== تابع دانلود قوی برای WebView ایتا =====
 // ===== تابع دانلود با Data URL (کار می‌کند در همه جا) =====
 // ===== تابع دانلود ساده و مطمئن =====
+// ===== تابع دانلود با پشتیبانی از WebView ایتا =====
 function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
@@ -149,28 +150,39 @@ function downloadFile(blob, fileName) {
     
     console.log('📄 Downloading:', fileName, 'Size:', blob.size);
     
-    // ساخت Blob URL
-    const url = URL.createObjectURL(blob);
+    // تبدیل به File
+    const file = new File([blob], fileName, { type: blob.type });
     
-    // ساخت لینک
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    link.style.display = 'none';
+    // روش ۱: Web Share API (در موبایل کار می‌کند)
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({
+            files: [file],
+            title: 'PDF File',
+            text: fileName
+        }).then(() => {
+            console.log('✅ Shared successfully');
+        }).catch((err) => {
+            console.log('Share canceled:', err);
+            showDownloadInstructions(fileName);
+        });
+        return;
+    }
     
-    // اضافه کردن به DOM
-    document.body.appendChild(link);
+    // روش ۲: نمایش دستورالعمل
+    showDownloadInstructions(fileName);
+}
+
+// ===== نمایش دستورالعمل دانلود =====
+function showDownloadInstructions(fileName) {
+    const msg = `📄 فایل آماده است: ${fileName}\n\n` +
+                `⚠️ به دلیل محدودیت‌های WebView ایتا، دانلود مستقیم امکان‌پذیر نیست.\n\n` +
+                `✅ راه‌حل:\n` +
+                `۱. روی منوی سه نقطه (⋮) بالای صفحه کلیک کن\n` +
+                `۲. گزینه "باز کردن در مرورگر" را انتخاب کن\n` +
+                `۳. در مرورگر Chrome، دکمه دانلود را بزن\n\n` +
+                `یا از دکمه "اشتراک‌گذاری" استفاده کن.`;
     
-    // کلیک
-    link.click();
-    
-    // پاک کردن
-    setTimeout(() => {
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-    }, 100);
-    
-    console.log('✅ Download triggered');
+    alert(msg);
 }
 // ===== صفحه خوش‌آمدگویی =====
 const welcomeOverlay = document.getElementById('welcomeOverlay');
