@@ -139,114 +139,58 @@ function updateTranslations() {
 }
 
 // ===== تابع دانلود قوی برای WebView ایتا =====
+// ===== تابع دانلود ساده و مطمئن =====
+// ===== تابع دانلود قطعی برای WebView ایتا =====
 function downloadFile(blob, fileName) {
-    // روش ۱: تبدیل به Data URL و استفاده از iframe
-    try {
-        const reader = new FileReader();
-        reader.onload = function() {
-            const dataUrl = reader.result;
-            
-            const iframe = document.createElement('iframe');
-            iframe.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:none;';
-            iframe.src = dataUrl;
-            iframe.setAttribute('download', fileName);
-            document.body.appendChild(iframe);
-            
-            setTimeout(() => {
-                if (iframe.parentNode) {
-                    iframe.parentNode.removeChild(iframe);
-                }
-            }, 3000);
-        };
-        reader.readAsDataURL(blob);
-        return true;
-    } catch (e) {
-        console.log('iframe method failed:', e);
+    // بررسی Blob
+    if (!blob || blob.size === 0) {
+        alert('❌ خطا: فایل خالی است!');
+        return;
     }
     
-    // روش ۲: نمایش لینک قابل کلیک
-    try {
-        const url = URL.createObjectURL(blob);
-        
-        const linkDiv = document.createElement('div');
-        linkDiv.style.cssText = `
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            background: linear-gradient(135deg, #0088cc, #006699);
-            color: white;
-            padding: 30px;
-            border-radius: 15px;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.4);
-            z-index: 999999;
-            text-align: center;
-            font-family: 'Vazirmatn', Tahoma;
-            max-width: 90%;
-        `;
-        
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = fileName;
-        link.target = '_blank';
-        link.textContent = '📥 ' + fileName;
-        link.style.cssText = `
-            display: block;
-            background: white;
-            color: #0088cc;
-            padding: 15px 25px;
-            border-radius: 10px;
-            text-decoration: none;
-            font-weight: bold;
-            font-size: 16px;
-            margin: 15px 0;
-        `;
-        
-        linkDiv.innerHTML = `
-            <h3 style="margin: 0 0 10px 0; font-size: 18px;">📄 فایل آماده دانلود است</h3>
-            <p style="margin: 0 0 15px 0; font-size: 14px; opacity: 0.9;">روی لینک زیر بزنید:</p>
-        `;
-        linkDiv.appendChild(link);
-        
-        const closeBtn = document.createElement('button');
-        closeBtn.textContent = '✕ بستن';
-        closeBtn.style.cssText = `
-            background: rgba(255,255,255,0.2);
-            color: white;
-            border: 1px solid rgba(255,255,255,0.3);
-            padding: 8px 20px;
-            border-radius: 8px;
-            cursor: pointer;
-            margin-top: 10px;
-            font-family: inherit;
-        `;
-        closeBtn.onclick = () => {
-            if (linkDiv.parentNode) {
-                linkDiv.parentNode.removeChild(linkDiv);
-            }
-            URL.revokeObjectURL(url);
-        };
-        linkDiv.appendChild(closeBtn);
-        
-        document.body.appendChild(linkDiv);
-        return true;
-    } catch (e) {
-        console.log('link display failed:', e);
-    }
+    // ساخت URL از Blob
+    const url = URL.createObjectURL(blob);
     
-    // روش ۳: باز کردن در مرورگر خارجی
-    try {
-        const url = URL.createObjectURL(blob);
-        window.location.href = url;
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-        return true;
-    } catch (e) {
-        console.log('window.location failed:', e);
-    }
+    // ساخت لینک دانلود
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    link.style.cssText = `
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: linear-gradient(135deg, #4caf50, #2e7d32);
+        color: white;
+        padding: 20px 40px;
+        border-radius: 15px;
+        text-decoration: none;
+        font-size: 18px;
+        font-weight: bold;
+        font-family: 'Vazirmatn', Tahoma;
+        z-index: 999999;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+        text-align: center;
+    `;
+    link.textContent = '📥 ' + fileName;
+    link.target = '_blank';
     
-    return false;
+    // اضافه کردن به صفحه
+    document.body.appendChild(link);
+    
+    // کلیک خودکار بعد از 100 میلی‌ثانیه
+    setTimeout(() => {
+        link.click();
+    }, 100);
+    
+    // پاک کردن بعد از 10 ثانیه
+    setTimeout(() => {
+        if (link.parentNode) {
+            link.parentNode.removeChild(link);
+        }
+        URL.revokeObjectURL(url);
+    }, 10000);
 }
-
 // ===== صفحه خوش‌آمدگویی =====
 const welcomeOverlay = document.getElementById('welcomeOverlay');
 const welcomeStartBtn = document.getElementById('welcomeStartBtn');
@@ -506,6 +450,7 @@ clearBtn.addEventListener('click', () => {
 });
 
 // ===== اشتراک‌گذاری =====
+// ===== اشتراک‌گذاری =====
 async function shareFile(blob, fileName) {
     const file = new File([blob], fileName, { type: blob.type });
     
@@ -523,9 +468,10 @@ async function shareFile(blob, fileName) {
         }
     }
     
-    // روش ۲: دانلود با روش بهینه
+    // روش ۲: دانلود با تابع downloadFile (که در بالای کد تعریف شده)
     downloadFile(blob, fileName);
     
+    // نمایش پیام به کاربر
     const isFa = currentLang === 'fa';
     const message = isFa
         ? '✅ فایل آماده دانلود است!\n\n📤 برای ارسال در ایتا:\n۱. ایتا را باز کن\n۲. در چت مورد نظر، روی 📎 کلیک کن\n۳. فایل را از Downloads انتخاب کن'
