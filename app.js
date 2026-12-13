@@ -138,15 +138,113 @@ function updateTranslations() {
     document.documentElement.dir = currentLang === 'fa' ? 'rtl' : 'ltr';
 }
 
-// ===== تابع دانلود با FileSaver.js =====
+// ===== تابع دانلود قوی برای WebView ایتا =====
 function downloadFile(blob, fileName) {
-    if (typeof saveAs !== 'undefined') {
-        saveAs(blob, fileName);
-    } else {
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank');
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
+    // روش ۱: تبدیل به Data URL و استفاده از iframe
+    try {
+        const reader = new FileReader();
+        reader.onload = function() {
+            const dataUrl = reader.result;
+            
+            const iframe = document.createElement('iframe');
+            iframe.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:0;height:0;border:none;';
+            iframe.src = dataUrl;
+            iframe.setAttribute('download', fileName);
+            document.body.appendChild(iframe);
+            
+            setTimeout(() => {
+                if (iframe.parentNode) {
+                    iframe.parentNode.removeChild(iframe);
+                }
+            }, 3000);
+        };
+        reader.readAsDataURL(blob);
+        return true;
+    } catch (e) {
+        console.log('iframe method failed:', e);
     }
+    
+    // روش ۲: نمایش لینک قابل کلیک
+    try {
+        const url = URL.createObjectURL(blob);
+        
+        const linkDiv = document.createElement('div');
+        linkDiv.style.cssText = `
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #0088cc, #006699);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+            z-index: 999999;
+            text-align: center;
+            font-family: 'Vazirmatn', Tahoma;
+            max-width: 90%;
+        `;
+        
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        link.target = '_blank';
+        link.textContent = '📥 ' + fileName;
+        link.style.cssText = `
+            display: block;
+            background: white;
+            color: #0088cc;
+            padding: 15px 25px;
+            border-radius: 10px;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 16px;
+            margin: 15px 0;
+        `;
+        
+        linkDiv.innerHTML = `
+            <h3 style="margin: 0 0 10px 0; font-size: 18px;">📄 فایل آماده دانلود است</h3>
+            <p style="margin: 0 0 15px 0; font-size: 14px; opacity: 0.9;">روی لینک زیر بزنید:</p>
+        `;
+        linkDiv.appendChild(link);
+        
+        const closeBtn = document.createElement('button');
+        closeBtn.textContent = '✕ بستن';
+        closeBtn.style.cssText = `
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.3);
+            padding: 8px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 10px;
+            font-family: inherit;
+        `;
+        closeBtn.onclick = () => {
+            if (linkDiv.parentNode) {
+                linkDiv.parentNode.removeChild(linkDiv);
+            }
+            URL.revokeObjectURL(url);
+        };
+        linkDiv.appendChild(closeBtn);
+        
+        document.body.appendChild(linkDiv);
+        return true;
+    } catch (e) {
+        console.log('link display failed:', e);
+    }
+    
+    // روش ۳: باز کردن در مرورگر خارجی
+    try {
+        const url = URL.createObjectURL(blob);
+        window.location.href = url;
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        return true;
+    } catch (e) {
+        console.log('window.location failed:', e);
+    }
+    
+    return false;
 }
 
 // ===== صفحه خوش‌آمدگویی =====
@@ -425,21 +523,15 @@ async function shareFile(blob, fileName) {
         }
     }
     
-    // روش ۲: Deep Link ایتا
-    try {
-        const url = URL.createObjectURL(blob);
-        const eitaaShareUrl = `https://eitaa.com/share?url=${encodeURIComponent(url)}`;
-        window.open(eitaaShareUrl, '_blank');
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-        return;
-    } catch (err) {
-        console.log('Eitaa deep link failed', err);
-    }
-    
-    // روش ۳: دانلود + نمایش لینک
+    // روش ۲: دانلود با روش بهینه
     downloadFile(blob, fileName);
     
-    alert('✅ فایل دانلود شد!\n\n📤 برای ارسال در ایتا:\n۱. ایتا را باز کن\n۲. در چت مورد نظر، روی 📎 کلیک کن\n۳. فایل را از Downloads انتخاب کن');
+    const isFa = currentLang === 'fa';
+    const message = isFa
+        ? '✅ فایل آماده دانلود است!\n\n📤 برای ارسال در ایتا:\n۱. ایتا را باز کن\n۲. در چت مورد نظر، روی 📎 کلیک کن\n۳. فایل را از Downloads انتخاب کن'
+        : '✅ File ready for download!\n\n📤 To send in Eitaa:\n1. Open Eitaa\n2. Click 📎 in the chat\n3. Select file from Downloads';
+    
+    alert(message);
 }
 
 async function shareText(text) {
@@ -541,7 +633,7 @@ function loadImage(src) {
     });
 }
 
-// ===== دانلود با FileSaver =====
+// ===== دانلود با روش بهینه =====
 downloadBtn.addEventListener('click', () => {
     if (generatedPdf) {
         downloadFile(generatedPdf, generatedPdfName);
@@ -979,6 +1071,7 @@ async function generateTemplatePDF() {
         lastGeneratedBlob = blob;
         generatedPdfName = fileName;
         
+        // دانلود با روش بهینه
         downloadFile(blob, fileName);
         
         confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
@@ -1435,6 +1528,7 @@ if (convertTextBtn) {
     });
 }
 
+// ===== دانلود متن به PDF با روش بهینه =====
 if (textDownloadBtn) {
     textDownloadBtn.addEventListener('click', () => {
         if (textGeneratedPdf) {

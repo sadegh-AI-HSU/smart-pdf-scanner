@@ -728,3 +728,10 @@ body {
     from { opacity: 1; }
     to { opacity: 0; }
 }
+.version-text {
+    font-size: 11px;
+    color: var(--text-light);
+    margin-top: 8px;
+    opacity: 0.7;
+    font-family: monospace;
+}
