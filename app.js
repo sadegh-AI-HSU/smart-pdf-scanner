@@ -141,55 +141,65 @@ function updateTranslations() {
 // ===== تابع دانلود قوی برای WebView ایتا =====
 // ===== تابع دانلود ساده و مطمئن =====
 // ===== تابع دانلود قطعی برای WebView ایتا =====
+// ===== تابع دانلود قطعی برای WebView ایتا =====
 function downloadFile(blob, fileName) {
-    // بررسی Blob
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
         return;
     }
     
-    // ساخت URL از Blob
     const url = URL.createObjectURL(blob);
     
-    // ساخت لینک دانلود
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    link.style.cssText = `
+    // ساخت دکمه بزرگ
+    const btn = document.createElement('button');
+    btn.textContent = '📥 برای دانلود اینجا کلیک کنید';
+    btn.style.cssText = `
         position: fixed;
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
         background: linear-gradient(135deg, #4caf50, #2e7d32);
         color: white;
-        padding: 20px 40px;
+        padding: 25px 40px;
+        border: none;
         border-radius: 15px;
-        text-decoration: none;
-        font-size: 18px;
+        font-size: 20px;
         font-weight: bold;
         font-family: 'Vazirmatn', Tahoma;
         z-index: 999999;
-        box-shadow: 0 10px 40px rgba(0,0,0,0.4);
-        text-align: center;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        cursor: pointer;
+        animation: pulse 1.5s infinite;
     `;
-    link.textContent = '📥 ' + fileName;
-    link.target = '_blank';
     
-    // اضافه کردن به صفحه
-    document.body.appendChild(link);
-    
-    // کلیک خودکار بعد از 100 میلی‌ثانیه
-    setTimeout(() => {
-        link.click();
-    }, 100);
-    
-    // پاک کردن بعد از 10 ثانیه
-    setTimeout(() => {
-        if (link.parentNode) {
-            link.parentNode.removeChild(link);
+    const style = document.createElement('style');
+    style.textContent = `
+        @keyframes pulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.05); }
         }
+    `;
+    document.head.appendChild(style);
+    
+    // کلیک کاربر
+    btn.onclick = function() {
+        // روش اصلی: window.location.href (در WebView ایتا کار می‌کند)
+        window.location.href = url;
+        
+        // بستن دکمه
+        if (btn.parentNode) btn.parentNode.removeChild(btn);
+        if (style.parentNode) style.parentNode.removeChild(style);
+        
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+    };
+    
+    document.body.appendChild(btn);
+    
+    setTimeout(() => {
+        if (btn.parentNode) btn.parentNode.removeChild(btn);
+        if (style.parentNode) style.parentNode.removeChild(style);
         URL.revokeObjectURL(url);
-    }, 10000);
+    }, 30000);
 }
 // ===== صفحه خوش‌آمدگویی =====
 const welcomeOverlay = document.getElementById('welcomeOverlay');
