@@ -138,6 +138,56 @@ function updateTranslations() {
     document.documentElement.dir = currentLang === 'fa' ? 'rtl' : 'ltr';
 }
 
+// ===== صفحه خوش‌آمدگویی =====
+const welcomeOverlay = document.getElementById('welcomeOverlay');
+const welcomeStartBtn = document.getElementById('welcomeStartBtn');
+
+const hasSeenWelcome = localStorage.getItem('hasSeenWelcome');
+
+if (hasSeenWelcome === 'true') {
+    if (welcomeOverlay) {
+        welcomeOverlay.classList.add('hidden');
+    }
+} else {
+    if (welcomeOverlay) {
+        welcomeOverlay.classList.remove('hidden');
+    }
+}
+
+if (welcomeStartBtn) {
+    welcomeStartBtn.addEventListener('click', () => {
+        welcomeOverlay.style.animation = 'fadeOut 0.4s ease';
+        welcomeOverlay.style.opacity = '0';
+        
+        localStorage.setItem('hasSeenWelcome', 'true');
+        
+        setTimeout(() => {
+            welcomeOverlay.classList.add('hidden');
+            
+            setTimeout(() => {
+                showCongratulations();
+            }, 300);
+        }, 400);
+    });
+}
+
+function showCongratulations() {
+    const isFa = currentLang === 'fa';
+    const message = isFa
+        ? '🎉 خوش آمدید!\n\nممنون که اسکنر هوشمند PDF را انتخاب کردید.\n\n✨ آماده‌اید شروع کنید؟\nاز تب‌های پایین استفاده کنید:\n\n📷 اسکنر - برای تبدیل عکس\n🎨 قالب‌ها - برای رزومه و فاکتور\n🔍 OCR - برای استخراج متن\n🎤 صدا - برای تبدیل گفتار\n📝 متن - برای تبدیل به PDF\n\nموفق باشید! 🚀'
+        : '🎉 Welcome!\n\nThank you for choosing Smart PDF Scanner.\n\n✨ Ready to start?\nUse the tabs below:\n\n📷 Scanner - Convert images\n🎨 Templates - Resume & Invoice\n🔍 OCR - Extract text\n🎤 Voice - Speech to text\n📝 Text - Convert to PDF\n\nGood luck! 🚀';
+    
+    alert(message);
+}
+
+function showWelcomeAgain() {
+    if (welcomeOverlay) {
+        welcomeOverlay.classList.remove('hidden');
+        welcomeOverlay.style.opacity = '1';
+        welcomeOverlay.style.animation = 'fadeIn 0.5s ease';
+    }
+}
+
 // ===== متغیرهای اصلی =====
 let images = [];
 let generatedPdf = null;
@@ -357,16 +407,27 @@ async function shareFile(blob, fileName) {
                 title: 'Smart PDF Scanner',
                 text: t('pdfCreated')
             });
-        } catch (err) { console.log('Share canceled', err); }
-    } else {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        a.click();
-        URL.revokeObjectURL(url);
-        alert(t('sdkNotAvailable'));
+            return;
+        } catch (err) {
+            console.log('Share canceled', err);
+        }
     }
+    
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    
+    const isFa = currentLang === 'fa';
+    const message = isFa
+        ? '✅ فایل دانلود شد!\n\n📤 برای ارسال در ایتا:\n۱. ایتا را باز کن\n۲. در چت مورد نظر، روی 📎 کلیک کن\n۳. فایل را از Downloads انتخاب کن'
+        : '✅ File downloaded!\n\n📤 To send in Eitaa:\n1. Open Eitaa\n2. Click 📎 in the chat\n3. Select file from Downloads';
+    
+    alert(message);
 }
 
 async function shareText(text) {
