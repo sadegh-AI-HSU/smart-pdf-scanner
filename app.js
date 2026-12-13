@@ -1,4 +1,28 @@
-﻿// ===== ترجمه‌ها =====
+﻿// ===== اطلاعات نسخه =====
+const APP_VERSION = '1.0.0';
+const APP_BUILD_DATE = '1403/09/22';
+
+// ===== بررسی SDK ایتا =====
+const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+let isEitaaApp = false;
+
+if (window.Eitaa && window.Eitaa.WebApp) {
+    console.log('✅ Eitaa SDK detected');
+    try {
+        window.Eitaa.WebApp.ready();
+        window.Eitaa.WebApp.expand();
+    } catch (e) {
+        console.log('SDK init error:', e);
+    }
+    if (isMobileDevice) {
+        isEitaaApp = true;
+        console.log('📱 Running in Eitaa mobile app');
+    }
+} else {
+    console.log('⚠️ Running outside Eitaa');
+}
+
+// ===== ترجمه‌ها =====
 const translations = {
     fa: {
         subtitle: 'اسکن، OCR، تبدیل به PDF',
@@ -35,12 +59,12 @@ const translations = {
         readyToRecord: 'آماده ضبط صدا...',
         transcribedText: '📝 متن تبدیل شده:',
         clearText: '🗑️ پاک کردن',
-        voiceInfo: '💡 نکته: برای بهترین نتیجه، در محیط ساکت صحبت کنید. این قابلیت در مرورگر Chrome بهترین عملکرد را دارد.',
-        noSpeech: 'صدایی تشخیص داده نشد. دوباره تلاش کنید.',
+        voiceInfo: '💡 نکته: برای بهترین نتیجه، در محیط ساکت صحبت کنید.',
+        noSpeech: 'صدایی تشخیص داده نشد.',
         noMic: 'میکروفون پیدا نشد.',
         micDenied: 'دسترسی به میکروفون رد شد.',
-        networkError: 'خطای شبکه. اینترنت را چک کنید.',
-        notSupported: 'مرورگر شما پشتیبانی نمی‌کند. لطفاً از Chrome استفاده کنید.',
+        networkError: 'خطای شبکه.',
+        notSupported: 'مرورگر شما پشتیبانی نمی‌کند.',
         textToPdfTitle: '📝 تبدیل متن به PDF',
         enterText: '✍️ متن خود را وارد کنید:',
         fontSize: '🔤 اندازه فونت:',
@@ -58,10 +82,8 @@ const translations = {
         processing: 'در حال پردازش...', errorOcr: 'خطا:',
         sureDelete: 'آیا مطمئن هستید؟',
         processingImage: 'در حال پردازش تصویر...',
-        enablePassword: 'رمزگذاری PDF',
-        passwordLabel: 'رمز عبور:',
         shareToEitaa: '📤 ارسال به ایتا',
-        sdkNotAvailable: '⚠️ اشتراک‌گذاری پشتیبانی نمی‌شود. فایل دانلود شد.'
+        sdkNotAvailable: '⚠️ اشتراک‌گذاری پشتیبانی نمی‌شود.'
     },
     en: {
         subtitle: 'Scan, OCR, Convert to PDF',
@@ -98,12 +120,12 @@ const translations = {
         readyToRecord: 'Ready to record...',
         transcribedText: '📝 Transcribed Text:',
         clearText: '🗑️ Clear',
-        voiceInfo: '💡 Tip: For best results, speak in a quiet environment. This feature works best in Chrome browser.',
-        noSpeech: 'No speech detected. Try again.',
+        voiceInfo: '💡 Tip: For best results, speak in a quiet environment.',
+        noSpeech: 'No speech detected.',
         noMic: 'Microphone not found.',
         micDenied: 'Microphone access denied.',
-        networkError: 'Network error. Check your internet.',
-        notSupported: 'Your browser does not support this. Please use Chrome.',
+        networkError: 'Network error.',
+        notSupported: 'Your browser does not support this.',
         textToPdfTitle: '📝 Text to PDF Converter',
         enterText: '✍️ Enter your text:',
         fontSize: '🔤 Font Size:',
@@ -121,10 +143,8 @@ const translations = {
         processing: 'Processing...', errorOcr: 'Error:',
         sureDelete: 'Are you sure?',
         processingImage: 'Processing image...',
-        enablePassword: 'Encrypt PDF',
-        passwordLabel: 'Password:',
         shareToEitaa: '📤 Send to Eitaa',
-        sdkNotAvailable: '⚠️ Sharing not supported. File downloaded.'
+        sdkNotAvailable: '⚠️ Sharing not supported.'
     }
 };
 
@@ -142,6 +162,133 @@ function updateTranslations() {
     document.documentElement.dir = currentLang === 'fa' ? 'rtl' : 'ltr';
 }
 
+// ===== نمایش نسخه =====
+const versionDisplay = document.getElementById('versionDisplay');
+if (versionDisplay) {
+    versionDisplay.textContent = `نسخه ${APP_VERSION} | ${APP_BUILD_DATE}`;
+}
+
+// ===== باز کردن در مرورگر =====
+function openInBrowser() {
+    const currentUrl = window.location.href;
+    if (window.Eitaa && window.Eitaa.WebApp && typeof window.Eitaa.WebApp.openLink === 'function') {
+        window.Eitaa.WebApp.openLink(currentUrl, { try_browser: true });
+        alert('✅ برنامک در مرورگر باز شد!');
+    } else {
+        navigator.clipboard.writeText(currentUrl).then(() => {
+            alert('✅ لینک کپی شد!\n\n' + currentUrl + '\n\nلطفاً لینک را در مرورگر Chrome پیست کنید.');
+        });
+    }
+}
+
+// نمایش خودکار اعلان در WebView ایتا
+if (isEitaaApp) {
+    const browserNotice = document.getElementById('browserNotice');
+    if (browserNotice) {
+        browserNotice.style.display = 'block';
+    }
+}
+
+// ===== تابع دانلود =====
+async function downloadFile(blob, fileName) {
+    if (!blob || blob.size === 0) {
+        alert('❌ خطا: فایل خالی است!');
+        return;
+    }
+    
+    console.log('📄 Downloading:', fileName, 'Size:', blob.size);
+    
+    // در مرورگر معمولی: دانلود مستقیم
+    if (!isEitaaApp) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }, 100);
+        return;
+    }
+    
+    // در WebView ایتا: پیشنهاد باز کردن در مرورگر
+    const openBrowser = confirm('⚠️ برای دانلود فایل، باید برنامک را در مرورگر باز کنید.\n\nآیا می‌خواهید در مرورگر باز شود؟');
+    
+    if (openBrowser) {
+        openInBrowser();
+    } else {
+        // fallback: نمایش لینک
+        const url = URL.createObjectURL(blob);
+        const div = document.createElement('div');
+        div.style.cssText = `
+            position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #0088cc, #006699);
+            color: white; padding: 30px; border-radius: 15px;
+            font-family: 'Vazirmatn', Tahoma;
+            z-index: 999999; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            text-align: center; max-width: 90%;
+        `;
+        div.innerHTML = `
+            <h3 style="margin: 0 0 15px 0; font-size: 18px;">📄 فایل آماده است</h3>
+            <p style="margin: 0 0 20px 0; font-size: 14px; opacity: 0.9;">
+                برای دانلود، روی دکمه زیر کلیک کنید:
+            </p>
+            <a href="${url}" download="${fileName}" 
+               style="display: inline-block; background: #4caf50; color: white; padding: 15px 30px; border-radius: 10px; text-decoration: none; font-weight: bold; font-size: 16px; margin: 5px;">
+                📥 دانلود ${fileName}
+            </a>
+            <br>
+            <button onclick="this.parentElement.remove(); URL.revokeObjectURL('${url}')" 
+                    style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 10px 20px; border-radius: 8px; margin-top: 15px; cursor: pointer; font-family: inherit;">
+                ✕ بستن
+            </button>
+        `;
+        document.body.appendChild(div);
+    }
+}
+
+// ===== صفحه خوش‌آمدگویی =====
+const welcomeOverlay = document.getElementById('welcomeOverlay');
+const welcomeStartBtn = document.getElementById('welcomeStartBtn');
+const hasSeenWelcome = localStorage.getItem('hasSeenWelcome');
+
+if (hasSeenWelcome === 'true') {
+    if (welcomeOverlay) welcomeOverlay.classList.add('hidden');
+} else {
+    if (welcomeOverlay) welcomeOverlay.classList.remove('hidden');
+}
+
+if (welcomeStartBtn) {
+    welcomeStartBtn.addEventListener('click', () => {
+        welcomeOverlay.style.animation = 'fadeOut 0.4s ease';
+        welcomeOverlay.style.opacity = '0';
+        localStorage.setItem('hasSeenWelcome', 'true');
+        setTimeout(() => {
+            welcomeOverlay.classList.add('hidden');
+            setTimeout(() => showCongratulations(), 300);
+        }, 400);
+    });
+}
+
+function showCongratulations() {
+    const isFa = currentLang === 'fa';
+    const message = isFa
+        ? '🎉 خوش آمدید!\n\nممنون که اسکنر هوشمند PDF را انتخاب کردید.\n\n✨ از تب‌های پایین استفاده کنید:\n📷 اسکنر | 🎨 قالب‌ها | 🔍 OCR\n🎤 صدا | 📝 متن به PDF\n\nموفق باشید! 🚀'
+        : '🎉 Welcome!\n\nThank you for choosing Smart PDF Scanner.\n\n✨ Use the tabs below:\n📷 Scanner | 🎨 Templates | 🔍 OCR\n🎤 Voice | 📝 Text to PDF\n\nGood luck! 🚀';
+    alert(message);
+}
+
+function showWelcomeAgain() {
+    if (welcomeOverlay) {
+        welcomeOverlay.classList.remove('hidden');
+        welcomeOverlay.style.opacity = '1';
+        welcomeOverlay.style.animation = 'fadeIn 0.5s ease';
+    }
+}
+
 // ===== متغیرهای اصلی =====
 let images = [];
 let generatedPdf = null;
@@ -156,7 +303,6 @@ let lastGeneratedBlob = null;
 let textGeneratedPdf = null;
 let textGeneratedPdfName = '';
 
-// ===== عکس‌های پیش‌فرض =====
 const defaultPhotos = {
     male: 'data:image/svg+xml;base64,' + btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><rect width="200" height="200" fill="#4A90E2"/><circle cx="100" cy="75" r="40" fill="#FFF"/><path d="M 40 180 Q 40 120 100 120 Q 160 120 160 180 L 160 200 L 40 200 Z" fill="#FFF"/></svg>`),
     female: 'data:image/svg+xml;base64,' + btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><rect width="200" height="200" fill="#E91E63"/><circle cx="100" cy="75" r="40" fill="#FFF"/><path d="M 30 180 Q 30 110 100 110 Q 170 110 170 180 L 170 200 L 30 200 Z" fill="#FFF"/><path d="M 60 50 Q 100 20 140 50 Q 150 70 140 90 Q 100 70 60 90 Q 50 70 60 50 Z" fill="#FFF"/></svg>`)
@@ -184,8 +330,6 @@ const downloadBtn = document.getElementById('downloadBtn');
 const resetBtn = document.getElementById('resetBtn');
 const themeToggle = document.getElementById('themeToggle');
 const langSelect = document.getElementById('langSelect');
-const enablePassword = document.getElementById('enablePassword');
-const passwordGroup = document.getElementById('passwordGroup');
 
 // ===== مدیریت زبان =====
 langSelect.addEventListener('change', (e) => {
@@ -199,10 +343,6 @@ if (savedLang) {
     langSelect.value = currentLang;
     updateTranslations();
 }
-
-enablePassword.addEventListener('change', () => {
-    passwordGroup.style.display = enablePassword.checked ? 'block' : 'none';
-});
 
 // ===== مدیریت تب‌ها =====
 document.querySelectorAll('.menu-btn').forEach(btn => {
@@ -360,23 +500,22 @@ clearBtn.addEventListener('click', () => {
 async function shareFile(blob, fileName) {
     const file = new File([blob], fileName, { type: blob.type });
     
+    // روش ۱: Web Share API (بهترین روش - کاربر ایتا را انتخاب می‌کند)
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
             await navigator.share({
                 files: [file],
                 title: 'Smart PDF Scanner',
-                text: t('pdfCreated')
+                text: '📄 فایل PDF'
             });
-        } catch (err) { console.log('Share canceled', err); }
-    } else {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        a.click();
-        URL.revokeObjectURL(url);
-        alert(t('sdkNotAvailable'));
+            return;
+        } catch (err) {
+            console.log('Share canceled', err);
+        }
     }
+    
+    // روش ۲: دانلود
+    await downloadFile(blob, fileName);
 }
 
 async function shareText(text) {
@@ -389,20 +528,13 @@ async function shareText(text) {
     }
 }
 
-// ===== تبدیل به PDF (اسکنر) با رمزگذاری =====
+// ===== تبدیل به PDF (اسکنر) =====
 convertBtn.addEventListener('click', async () => {
     if (images.length === 0) { alert(t('selectAtLeastOne')); return; }
 
     const fileName = document.getElementById('fileName').value.trim() || 'document';
     const pageSize = document.getElementById('pageSize').value;
     const orientation = document.getElementById('orientation').value;
-    const hasPassword = enablePassword.checked;
-    const password = document.getElementById('pdfPassword').value;
-
-    if (hasPassword && !password) {
-        alert(t('fillRequired') + ' "' + t('passwordLabel') + '" ' + t('fillRequiredEnd'));
-        return;
-    }
 
     progressContainer.style.display = 'block';
     actionSection.style.display = 'none';
@@ -458,30 +590,7 @@ convertBtn.addEventListener('click', async () => {
         }
 
         generatedPdfName = `${fileName}.pdf`;
-        
-        if (hasPassword && password) {
-            const pdfBytes = pdf.output('arraybuffer');
-            const pdfDoc = await PDFLib.PDFDocument.load(pdfBytes);
-            
-            const encryptedBytes = await pdfDoc.save({
-                userPassword: password,
-                ownerPassword: password,
-                permissions: {
-                    printing: 'highResolution',
-                    modifying: false,
-                    copying: false,
-                    annotating: false,
-                    fillingForms: false,
-                    contentAccessibility: false,
-                    documentAssembly: false
-                }
-            });
-            
-            generatedPdf = new Blob([encryptedBytes], { type: 'application/pdf' });
-        } else {
-            generatedPdf = pdf.output('blob');
-        }
-        
+        generatedPdf = pdf.output('blob');
         lastGeneratedBlob = generatedPdf;
         
         const sizeMB = (generatedPdf.size / (1024 * 1024)).toFixed(2);
@@ -510,12 +619,9 @@ function loadImage(src) {
 
 downloadBtn.addEventListener('click', () => {
     if (generatedPdf) {
-        const url = URL.createObjectURL(generatedPdf);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = generatedPdfName;
-        a.click();
-        URL.revokeObjectURL(url);
+        downloadFile(generatedPdf, generatedPdfName);
+    } else {
+        alert('❌ فایلی برای دانلود وجود ندارد!');
     }
 });
 
@@ -531,9 +637,6 @@ resetBtn.addEventListener('click', () => {
     generatedPdfName = '';
     lastGeneratedBlob = null;
     document.getElementById('fileName').value = 'document';
-    enablePassword.checked = false;
-    passwordGroup.style.display = 'none';
-    document.getElementById('pdfPassword').value = '';
     updateUI();
 });
 
@@ -846,7 +949,6 @@ function updateInvoiceItem(index, field, value) {
     invoiceItems[index][field] = field === 'name' ? value : parseFloat(value) || 0;
 }
 
-// ===== تاریخ شمسی =====
 function getFormattedDate(dateStr) {
     if (!dateStr) return '';
     const dateType = document.getElementById('dateType').value;
@@ -874,7 +976,6 @@ function getFormattedDate(dateStr) {
     return dateStr;
 }
 
-// ===== تولید PDF قالب =====
 async function generateTemplatePDF() {
     if (!currentTemplate) return;
     const template = templates[currentTemplate];
@@ -951,12 +1052,7 @@ async function generateTemplatePDF() {
         lastGeneratedBlob = blob;
         generatedPdfName = fileName;
         
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        a.click();
-        URL.revokeObjectURL(url);
+        await downloadFile(blob, fileName);
         
         confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
         addToHistory(currentTemplate, (blob.size / (1024 * 1024)).toFixed(2), 1);
@@ -1165,7 +1261,7 @@ if (!SpeechRecognition) {
     if (recordBtn) {
         recordBtn.disabled = true;
         recordBtn.style.opacity = '0.5';
-        voiceStatus.innerHTML = '<span style="color: var(--danger);">⚠️ مرورگر شما از تبدیل صدا پشتیبانی نمی‌کند. لطفاً از Chrome استفاده کنید.</span>';
+        voiceStatus.innerHTML = '<span style="color: var(--danger);">⚠️ مرورگر شما از تبدیل صدا پشتیبانی نمی‌کند.</span>';
     }
 } else {
     recognition = new SpeechRecognition();
@@ -1204,14 +1300,11 @@ if (!SpeechRecognition) {
             default: errorMsg = t('error') + ' ' + event.error;
         }
         voiceStatus.innerHTML = '<span style="color: var(--danger);">⚠️ ' + errorMsg + '</span>';
-        if (isRecording) {
-            recognition.stop();
-        }
+        if (isRecording) recognition.stop();
     };
 
     recognition.onresult = (event) => {
         let interimTranscript = '';
-        
         for (let i = event.resultIndex; i < event.results.length; i++) {
             const transcript = event.results[i][0].transcript;
             if (event.results[i].isFinal) {
@@ -1220,31 +1313,21 @@ if (!SpeechRecognition) {
                 interimTranscript += transcript;
             }
         }
-        
         voiceText.textContent = finalTranscript.trim();
         voiceInterim.textContent = interimTranscript;
-        
         voiceText.scrollTop = voiceText.scrollHeight;
     };
 }
 
 if (recordBtn) {
     recordBtn.addEventListener('click', () => {
-        if (!recognition) {
-            alert(t('notSupported'));
-            return;
-        }
-
+        if (!recognition) { alert(t('notSupported')); return; }
         if (isRecording) {
             recognition.stop();
         } else {
             finalTranscript = voiceText.textContent.trim();
             recognition.lang = voiceLang.value;
-            try {
-                recognition.start();
-            } catch (e) {
-                console.error('Error starting recognition:', e);
-            }
+            try { recognition.start(); } catch (e) { console.error(e); }
         }
     });
 }
@@ -1264,18 +1347,14 @@ if (voiceLang) {
 if (copyVoiceBtn) {
     copyVoiceBtn.addEventListener('click', () => {
         const text = voiceText.textContent.trim();
-        if (text) {
-            navigator.clipboard.writeText(text).then(() => alert(t('textCopied')));
-        }
+        if (text) navigator.clipboard.writeText(text).then(() => alert(t('textCopied')));
     });
 }
 
 if (shareVoiceBtn) {
     shareVoiceBtn.addEventListener('click', () => {
         const text = voiceText.textContent.trim();
-        if (text) {
-            shareText(text);
-        }
+        if (text) shareText(text);
     });
 }
 
@@ -1295,9 +1374,6 @@ const textFileName = document.getElementById('textFileName');
 const textFontSize = document.getElementById('textFontSize');
 const textColor = document.getElementById('textColor');
 const textBgColor = document.getElementById('textBgColor');
-const enableTextPassword = document.getElementById('enableTextPassword');
-const textPasswordGroup = document.getElementById('textPasswordGroup');
-const textPdfPassword = document.getElementById('textPdfPassword');
 const convertTextBtn = document.getElementById('convertTextBtn');
 const textProgressContainer = document.getElementById('textProgressContainer');
 const textProgressFill = document.getElementById('textProgressFill');
@@ -1307,12 +1383,6 @@ const textResultInfo = document.getElementById('textResultInfo');
 const textDownloadBtn = document.getElementById('textDownloadBtn');
 const textShareBtn = document.getElementById('textShareBtn');
 const textResetBtn = document.getElementById('textResetBtn');
-
-if (enableTextPassword) {
-    enableTextPassword.addEventListener('change', () => {
-        textPasswordGroup.style.display = enableTextPassword.checked ? 'block' : 'none';
-    });
-}
 
 if (textColor) {
     textColor.addEventListener('input', (e) => {
@@ -1339,13 +1409,6 @@ if (convertTextBtn) {
         const fontSize = parseInt(textFontSize.value);
         const color = textColor.value;
         const bgColor = textBgColor.value;
-        const hasPassword = enableTextPassword.checked;
-        const password = textPdfPassword.value;
-
-        if (hasPassword && !password) {
-            alert(t('fillRequired') + ' "' + t('passwordLabel') + '" ' + t('fillRequiredEnd'));
-            return;
-        }
 
         textProgressContainer.style.display = 'block';
         convertTextBtn.style.display = 'none';
@@ -1409,29 +1472,7 @@ if (convertTextBtn) {
             }
 
             textGeneratedPdfName = `${fileName}.pdf`;
-            
-            if (hasPassword && password) {
-                const pdfBytes = pdf.output('arraybuffer');
-                const pdfDoc = await PDFLib.PDFDocument.load(pdfBytes);
-                
-                const encryptedBytes = await pdfDoc.save({
-                    userPassword: password,
-                    ownerPassword: password,
-                    permissions: {
-                        printing: 'highResolution',
-                        modifying: false,
-                        copying: false,
-                        annotating: false,
-                        fillingForms: false,
-                        contentAccessibility: false,
-                        documentAssembly: false
-                    }
-                });
-                
-                textGeneratedPdf = new Blob([encryptedBytes], { type: 'application/pdf' });
-            } else {
-                textGeneratedPdf = pdf.output('blob');
-            }
+            textGeneratedPdf = pdf.output('blob');
             
             const sizeMB = (textGeneratedPdf.size / (1024 * 1024)).toFixed(2);
             textResultInfo.textContent = `${t('pdfCreated')} - ${sizeMB} MB`;
@@ -1452,22 +1493,13 @@ if (convertTextBtn) {
 
 if (textDownloadBtn) {
     textDownloadBtn.addEventListener('click', () => {
-        if (textGeneratedPdf) {
-            const url = URL.createObjectURL(textGeneratedPdf);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = textGeneratedPdfName;
-            a.click();
-            URL.revokeObjectURL(url);
-        }
+        if (textGeneratedPdf) downloadFile(textGeneratedPdf, textGeneratedPdfName);
     });
 }
 
 if (textShareBtn) {
     textShareBtn.addEventListener('click', () => {
-        if (textGeneratedPdf) {
-            shareFile(textGeneratedPdf, textGeneratedPdfName);
-        }
+        if (textGeneratedPdf) shareFile(textGeneratedPdf, textGeneratedPdfName);
     });
 }
 
@@ -1477,9 +1509,6 @@ if (textResetBtn) {
         textGeneratedPdf = null;
         textGeneratedPdfName = '';
         textFileName.value = 'text-document';
-        enableTextPassword.checked = false;
-        textPasswordGroup.style.display = 'none';
-        textPdfPassword.value = '';
         textResultSection.style.display = 'none';
     });
 }

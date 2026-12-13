@@ -6,8 +6,8 @@
     <title>اسکنر و PDF ساز هوشمند</title>
     <link rel="stylesheet" href="style.css">
     <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
+    <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
     <script src="https://unpkg.com/tesseract.js@5/dist/tesseract.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -15,7 +15,43 @@
     <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
 </head>
 <body>
+    <!-- صفحه خوش‌آمدگویی -->
+    <div class="welcome-overlay" id="welcomeOverlay">
+        <div class="welcome-card">
+            <div class="welcome-header">
+                <div class="welcome-logo">📄</div>
+                <h1 class="welcome-title">اسکنر هوشمند PDF</h1>
+                <p class="welcome-subtitle">دستیار همه‌کاره تو برای تبدیل فایل‌ها</p>
+            </div>
+            <div class="welcome-body">
+                <div class="welcome-section">
+                    <h3>این برنامه چه می‌کند؟</h3>
+                    <p>به اسکنر هوشمند PDF خوش آمدید! اینجا می‌توانید به‌سادگی عکس، متن و صدای خود را به فایل PDF حرفه‌ای تبدیل کنید.</p>
+                </div>
+                <div class="welcome-features">
+                    <div class="feature-item">📷 اسکن عکس و تبدیل به PDF</div>
+                    <div class="feature-item">🎨 ۵ قالب آماده (رزومه، فاکتور و...)</div>
+                    <div class="feature-item">🔍 OCR فارسی: استخراج متن از عکس</div>
+                    <div class="feature-item">🎤 تبدیل صدا به متن</div>
+                    <div class="feature-item">📝 تبدیل متن به PDF</div>
+                    <div class="feature-item">📅 پشتیبانی از تاریخ شمسی</div>
+                    <div class="feature-item">🌙 حالت تاریک و دو زبانه</div>
+                </div>
+            </div>
+            <button class="welcome-start-btn" id="welcomeStartBtn">🚀 شروع استفاده</button>
+            <p class="welcome-footer">ساخته شده با ❤️ برای کاربران ایرانی - نسخه ۱.۰.۰</p>
+        </div>
+    </div>
+
     <div class="container">
+        <!-- اعلان باز کردن در مرورگر -->
+        <div class="browser-notice" id="browserNotice" style="display: none;">
+            <p>⚠️ برای دانلود فایل، برنامک را در مرورگر باز کنید</p>
+            <button class="btn-open-browser" onclick="openInBrowser()">
+                🌐 باز کردن در مرورگر
+            </button>
+        </div>
+
         <header class="header">
             <div class="header-top">
                 <h1>📄 اسکنر هوشمند</h1>
@@ -87,18 +123,6 @@
                     <label for="fileName" data-i18n="fileName">📝 نام فایل:</label>
                     <input type="text" id="fileName" value="document">
                 </div>
-                
-                <div class="input-group checkbox-group">
-                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                        <input type="checkbox" id="enablePassword" style="width: auto;">
-                        <span data-i18n="enablePassword">رمزگذاری PDF</span>
-                    </label>
-                </div>
-                <div class="input-group" id="passwordGroup" style="display: none;">
-                    <label for="pdfPassword" data-i18n="passwordLabel">رمز عبور:</label>
-                    <input type="password" id="pdfPassword" placeholder="رمز عبور را وارد کنید">
-                </div>
-
                 <div class="input-group">
                     <label for="pageSize" data-i18n="pageSize">📐 اندازه صفحه:</label>
                     <select id="pageSize">
@@ -186,7 +210,6 @@
             <div id="templateForm" style="display: none;">
                 <button class="btn-back" onclick="backToTemplates()">🔙 <span data-i18n="back">بازگشت</span></button>
                 <h3 id="formTitle"></h3>
-                
                 <div class="appearance-settings">
                     <h4 data-i18n="appearanceSettings">🎨 تنظیمات ظاهری</h4>
                     <div class="input-group">
@@ -249,7 +272,6 @@
                         </div>
                     </div>
                 </div>
-
                 <div id="formFields"></div>
                 <button class="btn-convert" onclick="generateTemplatePDF()">
                     <span class="btn-icon">⚡</span>
@@ -280,7 +302,7 @@
             </div>
         </section>
 
-        <!-- تب تبدیل صدا به متن -->
+        <!-- تب صدا -->
         <section class="tab-content" id="voiceTab">
             <h2 data-i18n="voiceTitle">🎤 تبدیل صدا به متن</h2>
             <div class="voice-section">
@@ -294,17 +316,14 @@
                             <option value="ar-SA">🇸🇦 العربية</option>
                         </select>
                     </div>
-
                     <button class="btn-record" id="recordBtn">
                         <span class="record-icon">🎤</span>
                         <span class="record-text" data-i18n="startRecord">شروع ضبط</span>
                     </button>
-
                     <div class="voice-status" id="voiceStatus">
                         <span data-i18n="readyToRecord">آماده ضبط صدا...</span>
                     </div>
                 </div>
-
                 <div class="voice-result" id="voiceResult" style="display: none;">
                     <h3 data-i18n="transcribedText">📝 متن تبدیل شده:</h3>
                     <div class="voice-text" id="voiceText"></div>
@@ -315,14 +334,13 @@
                         <button class="btn-clear-voice" id="clearVoiceBtn" data-i18n="clearText">🗑️ پاک کردن</button>
                     </div>
                 </div>
-
                 <div class="voice-info">
-                    <p data-i18n="voiceInfo">💡 نکته: برای بهترین نتیجه، در محیط ساکت صحبت کنید. این قابلیت در مرورگر Chrome بهترین عملکرد را دارد.</p>
+                    <p data-i18n="voiceInfo">💡 نکته: برای بهترین نتیجه، در محیط ساکت صحبت کنید.</p>
                 </div>
             </div>
         </section>
 
-        <!-- تب تبدیل متن به PDF -->
+        <!-- تب متن به PDF -->
         <section class="tab-content" id="texttopdfTab">
             <h2 data-i18n="textToPdfTitle">📝 تبدیل متن به PDF</h2>
             <div class="text-to-pdf-section">
@@ -330,12 +348,10 @@
                     <label data-i18n="enterText">✍️ متن خود را وارد کنید:</label>
                     <textarea id="textInput" rows="10" placeholder="متن خود را اینجا بنویسید یا پیست کنید..."></textarea>
                 </div>
-
                 <div class="input-group">
                     <label for="textFileName" data-i18n="fileName">📝 نام فایل:</label>
                     <input type="text" id="textFileName" value="text-document">
                 </div>
-
                 <div class="input-group">
                     <label for="textFontSize" data-i18n="fontSize">🔤 اندازه فونت:</label>
                     <select id="textFontSize">
@@ -345,7 +361,6 @@
                         <option value="18">18px (خیلی بزرگ)</option>
                     </select>
                 </div>
-
                 <div class="input-group">
                     <label data-i18n="textColor">🎨 رنگ متن:</label>
                     <div class="color-picker-wrapper">
@@ -353,7 +368,6 @@
                         <span id="textColorValue">#2c3e50</span>
                     </div>
                 </div>
-
                 <div class="input-group">
                     <label data-i18n="textBgColor">🖼️ رنگ پس‌زمینه:</label>
                     <div class="color-picker-wrapper">
@@ -361,28 +375,14 @@
                         <span id="textBgColorValue">#ffffff</span>
                     </div>
                 </div>
-
-                <div class="input-group checkbox-group">
-                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                        <input type="checkbox" id="enableTextPassword" style="width: auto;">
-                        <span data-i18n="enablePassword">رمزگذاری PDF</span>
-                    </label>
-                </div>
-                <div class="input-group" id="textPasswordGroup" style="display: none;">
-                    <label for="textPdfPassword" data-i18n="passwordLabel">رمز عبور:</label>
-                    <input type="password" id="textPdfPassword" placeholder="رمز عبور را وارد کنید">
-                </div>
-
                 <button class="btn-convert" id="convertTextBtn">
                     <span class="btn-icon">⚡</span>
                     <span class="btn-text" data-i18n="convertTextToPdf">تبدیل متن به PDF</span>
                 </button>
-
                 <div class="progress-container" id="textProgressContainer" style="display: none;">
                     <div class="progress-bar"><div class="progress-fill" id="textProgressFill"></div></div>
                     <p class="progress-text" id="textProgressText"></p>
                 </div>
-
                 <div class="result-section" id="textResultSection" style="display: none;">
                     <div class="result-box success">
                         <div class="result-icon">✅</div>
@@ -407,7 +407,8 @@
         </section>
 
         <footer class="footer">
-            <p>ساخته شده با ❤️ توسط sadegh-AI-HSU</p>
+            <p>ساخته شده با ❤️ برای کاربران ایتا</p>
+            <p class="version-text" id="versionDisplay"></p>
         </footer>
     </div>
 
