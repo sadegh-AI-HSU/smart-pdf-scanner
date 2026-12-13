@@ -139,67 +139,38 @@ function updateTranslations() {
 }
 
 // ===== تابع دانلود قوی برای WebView ایتا =====
+// ===== تابع دانلود با Data URL (کار می‌کند در همه جا) =====
 // ===== تابع دانلود ساده و مطمئن =====
-// ===== تابع دانلود قطعی برای WebView ایتا =====
-// ===== تابع دانلود قطعی برای WebView ایتا =====
 function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
         return;
     }
     
+    console.log('📄 Downloading:', fileName, 'Size:', blob.size);
+    
+    // ساخت Blob URL
     const url = URL.createObjectURL(blob);
     
-    // ساخت دکمه بزرگ
-    const btn = document.createElement('button');
-    btn.textContent = '📥 برای دانلود اینجا کلیک کنید';
-    btn.style.cssText = `
-        position: fixed;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        background: linear-gradient(135deg, #4caf50, #2e7d32);
-        color: white;
-        padding: 25px 40px;
-        border: none;
-        border-radius: 15px;
-        font-size: 20px;
-        font-weight: bold;
-        font-family: 'Vazirmatn', Tahoma;
-        z-index: 999999;
-        box-shadow: 0 10px 40px rgba(0,0,0,0.5);
-        cursor: pointer;
-        animation: pulse 1.5s infinite;
-    `;
+    // ساخت لینک
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    link.style.display = 'none';
     
-    const style = document.createElement('style');
-    style.textContent = `
-        @keyframes pulse {
-            0%, 100% { transform: translate(-50%, -50%) scale(1); }
-            50% { transform: translate(-50%, -50%) scale(1.05); }
-        }
-    `;
-    document.head.appendChild(style);
+    // اضافه کردن به DOM
+    document.body.appendChild(link);
     
-    // کلیک کاربر
-    btn.onclick = function() {
-        // روش اصلی: window.location.href (در WebView ایتا کار می‌کند)
-        window.location.href = url;
-        
-        // بستن دکمه
-        if (btn.parentNode) btn.parentNode.removeChild(btn);
-        if (style.parentNode) style.parentNode.removeChild(style);
-        
-        setTimeout(() => URL.revokeObjectURL(url), 30000);
-    };
+    // کلیک
+    link.click();
     
-    document.body.appendChild(btn);
-    
+    // پاک کردن
     setTimeout(() => {
-        if (btn.parentNode) btn.parentNode.removeChild(btn);
-        if (style.parentNode) style.parentNode.removeChild(style);
+        document.body.removeChild(link);
         URL.revokeObjectURL(url);
-    }, 30000);
+    }, 100);
+    
+    console.log('✅ Download triggered');
 }
 // ===== صفحه خوش‌آمدگویی =====
 const welcomeOverlay = document.getElementById('welcomeOverlay');
