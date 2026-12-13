@@ -138,6 +138,80 @@ function updateTranslations() {
     document.documentElement.dir = currentLang === 'fa' ? 'rtl' : 'ltr';
 }
 
+// ===== تابع دانلود قوی (3 روش) =====
+function forceDownload(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    let downloaded = false;
+    
+    // روش ۱: window.open
+    try {
+        const w = window.open(url, '_blank');
+        if (w) {
+            downloaded = true;
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+        }
+    } catch(e) {
+        console.log('window.open failed:', e);
+    }
+    
+    // روش ۲: link click
+    if (!downloaded) {
+        try {
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => {
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }, 100);
+            downloaded = true;
+        } catch(e) {
+            console.log('link click failed:', e);
+        }
+    }
+    
+    // روش ۳: نمایش لینک
+    if (!downloaded) {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        link.target = '_blank';
+        link.textContent = '📥 ' + fileName + ' - کلیک برای دانلود';
+        link.style.cssText = `
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #4caf50;
+            color: white;
+            padding: 20px 30px;
+            border-radius: 10px;
+            text-decoration: none;
+            z-index: 999999;
+            font-size: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            font-family: 'Vazirmatn', Tahoma;
+        `;
+        link.onclick = function(e) {
+            e.preventDefault();
+            window.open(url, '_blank');
+        };
+        document.body.appendChild(link);
+        
+        setTimeout(() => {
+            if (link.parentNode) {
+                link.parentNode.removeChild(link);
+                URL.revokeObjectURL(url);
+            }
+        }, 15000);
+    }
+    
+    return downloaded;
+}
+
 // ===== صفحه خوش‌آمدگویی =====
 const welcomeOverlay = document.getElementById('welcomeOverlay');
 const welcomeStartBtn = document.getElementById('welcomeStartBtn');
@@ -413,19 +487,13 @@ async function shareFile(blob, fileName) {
         }
     }
     
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    // دانلود با forceDownload
+    forceDownload(blob, fileName);
     
     const isFa = currentLang === 'fa';
     const message = isFa
-        ? '✅ فایل دانلود شد!\n\n📤 برای ارسال در ایتا:\n۱. ایتا را باز کن\n۲. در چت مورد نظر، روی 📎 کلیک کن\n۳. فایل را از Downloads انتخاب کن'
-        : '✅ File downloaded!\n\n📤 To send in Eitaa:\n1. Open Eitaa\n2. Click 📎 in the chat\n3. Select file from Downloads';
+        ? '✅ فایل آماده دانلود است!\n\n📤 برای ارسال در ایتا:\n۱. فایل دانلود شده را پیدا کن\n۲. در چت مورد نظر، روی 📎 کلیک کن\n۳. فایل را انتخاب کن'
+        : '✅ File ready for download!\n\n📤 To send in Eitaa:\n1. Find the downloaded file\n2. Click 📎 in the chat\n3. Select the file';
     
     alert(message);
 }
@@ -529,14 +597,12 @@ function loadImage(src) {
     });
 }
 
+// ===== دانلود با forceDownload =====
 downloadBtn.addEventListener('click', () => {
     if (generatedPdf) {
-        const url = URL.createObjectURL(generatedPdf);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = generatedPdfName;
-        a.click();
-        URL.revokeObjectURL(url);
+        forceDownload(generatedPdf, generatedPdfName);
+    } else {
+        alert('❌ فایلی برای دانلود وجود ندارد!');
     }
 });
 
@@ -969,12 +1035,8 @@ async function generateTemplatePDF() {
         lastGeneratedBlob = blob;
         generatedPdfName = fileName;
         
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fileName;
-        a.click();
-        URL.revokeObjectURL(url);
+        // استفاده از forceDownload
+        forceDownload(blob, fileName);
         
         confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
         addToHistory(currentTemplate, (blob.size / (1024 * 1024)).toFixed(2), 1);
@@ -1430,15 +1492,11 @@ if (convertTextBtn) {
     });
 }
 
+// ===== دانلود متن به PDF با forceDownload =====
 if (textDownloadBtn) {
     textDownloadBtn.addEventListener('click', () => {
         if (textGeneratedPdf) {
-            const url = URL.createObjectURL(textGeneratedPdf);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = textGeneratedPdfName;
-            a.click();
-            URL.revokeObjectURL(url);
+            forceDownload(textGeneratedPdf, textGeneratedPdfName);
         }
     });
 }
