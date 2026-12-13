@@ -170,60 +170,29 @@ if (versionDisplay) {
 }
 console.log(`%c📄 Smart PDF Scanner v${APP_VERSION}`, 'color: #0088cc; font-size: 16px; font-weight: bold;');
 
-// ===== توابع کمکی =====
-function showLoading(text) {
-    const div = document.createElement('div');
-    div.id = 'downloadLoading';
-    div.style.cssText = `
-        position: fixed; top: 50%; left: 50%;
-        transform: translate(-50%, -50%);
-        background: linear-gradient(135deg, #0088cc, #006699);
-        color: white; padding: 30px 40px; border-radius: 15px;
-        font-size: 18px; font-weight: bold;
-        font-family: 'Vazirmatn', Tahoma;
-        z-index: 999999; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
-        text-align: center;
-    `;
-    div.innerHTML = text + '<br><small style="font-size:14px;opacity:0.8;">لطفاً صبر کنید</small>';
-    document.body.appendChild(div);
-    return div;
+// ===== باز کردن در مرورگر =====
+function openInBrowser() {
+    const currentUrl = window.location.href;
+    
+    if (window.Eitaa && window.Eitaa.WebApp && typeof window.Eitaa.WebApp.openLink === 'function') {
+        window.Eitaa.WebApp.openLink(currentUrl, { try_browser: true });
+        alert('✅ برنامک در مرورگر باز شد!\n\nحالا می‌توانید فایل‌ها را دانلود کنید.');
+    } else {
+        navigator.clipboard.writeText(currentUrl).then(() => {
+            alert('✅ لینک کپی شد!\n\n' + currentUrl + '\n\nلطفاً لینک را در مرورگر Chrome پیست کنید.');
+        });
+    }
 }
 
-function hideLoading(el) {
-    if (el && el.parentNode) el.parentNode.removeChild(el);
+// نمایش خودکار اعلان در WebView ایتا
+if (isEitaaApp) {
+    const browserNotice = document.getElementById('browserNotice');
+    if (browserNotice) {
+        browserNotice.style.display = 'block';
+    }
 }
 
-function showDownloadLink(blob, fileName) {
-    const url = URL.createObjectURL(blob);
-    const div = document.createElement('div');
-    div.style.cssText = `
-        position: fixed; top: 50%; left: 50%;
-        transform: translate(-50%, -50%);
-        background: linear-gradient(135deg, #0088cc, #006699);
-        color: white; padding: 30px; border-radius: 15px;
-        font-family: 'Vazirmatn', Tahoma;
-        z-index: 999999; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
-        text-align: center; max-width: 90%;
-    `;
-    div.innerHTML = `
-        <h3 style="margin: 0 0 15px 0; font-size: 18px;">📄 فایل آماده است</h3>
-        <p style="margin: 0 0 20px 0; font-size: 14px; opacity: 0.9;">
-            برای دانلود، روی دکمه زیر کلیک کنید:
-        </p>
-        <a href="${url}" download="${fileName}" 
-           style="display: inline-block; background: #4caf50; color: white; padding: 15px 30px; border-radius: 10px; text-decoration: none; font-weight: bold; font-size: 16px; margin: 5px;">
-            📥 دانلود ${fileName}
-        </a>
-        <br>
-        <button onclick="this.parentElement.remove(); URL.revokeObjectURL('${url}')" 
-                style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 10px 20px; border-radius: 8px; margin-top: 15px; cursor: pointer; font-family: inherit;">
-            ✕ بستن
-        </button>
-    `;
-    document.body.appendChild(div);
-}
-
-// ===== تابع اصلی دانلود =====
+// ===== تابع دانلود =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
@@ -231,9 +200,8 @@ async function downloadFile(blob, fileName) {
     }
     
     console.log('📄 Downloading:', fileName, 'Size:', blob.size);
-    console.log('📱 Mobile:', isMobileDevice, '📦 Eitaa SDK:', isEitaaApp);
     
-    // در دسکتاپ: دانلود مستقیم
+    // در مرورگر (خارج از ایتا): دانلود مستقیم
     if (!isEitaaApp) {
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
@@ -248,62 +216,40 @@ async function downloadFile(blob, fileName) {
         return;
     }
     
-    // در موبایل با SDK ایتا
-    const loading = showLoading('⏳ در حال آماده‌سازی فایل...');
+    // در WebView ایتا: پیشنهاد باز کردن در مرورگر
+    const openBrowser = confirm('⚠️ برای دانلود فایل، باید برنامک را در مرورگر باز کنید.\n\nآیا می‌خواهید در مرورگر باز شود؟');
     
-    try {
-        const file = new File([blob], fileName, { type: blob.type });
-        const formData = new FormData();
-        formData.append('file', file);
-        
-        console.log('📤 Uploading to file.io...');
-        
-        const response = await fetch('https://file.io/?expires=1d', {
-            method: 'POST',
-            body: formData
-        });
-        
-        const data = await response.json();
-        hideLoading(loading);
-        
-        if (!data.success || !data.link) {
-            throw new Error('Upload failed');
-        }
-        
-        const fileUrl = data.link;
-        console.log('✅ Uploaded:', fileUrl);
-        
-        // روش ۱: downloadFile
-        if (typeof window.Eitaa.WebApp.downloadFile === 'function') {
-            console.log('📥 Using downloadFile SDK');
-            window.Eitaa.WebApp.downloadFile({
-                url: fileUrl,
-                file_name: fileName
-            });
-            setTimeout(() => {
-                alert('✅ فایل آماده دانلود است!\n\nلطفاً پوشه Downloads گوشی خود را بررسی کنید.');
-            }, 500);
-            return;
-        }
-        
-        // روش ۲: openLink
-        if (typeof window.Eitaa.WebApp.openLink === 'function') {
-            console.log('🔗 Using openLink SDK');
-            window.Eitaa.WebApp.openLink(fileUrl, { try_browser: true });
-            alert('✅ لینک دانلود در مرورگر باز شد!');
-            return;
-        }
-        
-        // روش ۳: window.open
-        console.log('🌐 Using window.open');
-        window.open(fileUrl, '_blank');
-        alert('✅ لینک دانلود باز شد!');
-        return;
-        
-    } catch (e) {
-        console.log('❌ Download error:', e);
-        hideLoading(document.getElementById('downloadLoading'));
-        showDownloadLink(blob, fileName);
+    if (openBrowser) {
+        openInBrowser();
+    } else {
+        // fallback: نمایش لینک
+        const url = URL.createObjectURL(blob);
+        const div = document.createElement('div');
+        div.style.cssText = `
+            position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #0088cc, #006699);
+            color: white; padding: 30px; border-radius: 15px;
+            font-family: 'Vazirmatn', Tahoma;
+            z-index: 999999; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            text-align: center; max-width: 90%;
+        `;
+        div.innerHTML = `
+            <h3 style="margin: 0 0 15px 0; font-size: 18px;">📄 فایل آماده است</h3>
+            <p style="margin: 0 0 20px 0; font-size: 14px; opacity: 0.9;">
+                برای دانلود، روی دکمه زیر کلیک کنید:
+            </p>
+            <a href="${url}" download="${fileName}" 
+               style="display: inline-block; background: #4caf50; color: white; padding: 15px 30px; border-radius: 10px; text-decoration: none; font-weight: bold; font-size: 16px; margin: 5px;">
+                📥 دانلود ${fileName}
+            </a>
+            <br>
+            <button onclick="this.parentElement.remove(); URL.revokeObjectURL('${url}')" 
+                    style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 10px 20px; border-radius: 8px; margin-top: 15px; cursor: pointer; font-family: inherit;">
+                ✕ بستن
+            </button>
+        `;
+        document.body.appendChild(div);
     }
 }
 
