@@ -138,78 +138,15 @@ function updateTranslations() {
     document.documentElement.dir = currentLang === 'fa' ? 'rtl' : 'ltr';
 }
 
-// ===== تابع دانلود قوی (3 روش) =====
-function forceDownload(blob, fileName) {
-    const url = URL.createObjectURL(blob);
-    let downloaded = false;
-    
-    // روش ۱: window.open
-    try {
-        const w = window.open(url, '_blank');
-        if (w) {
-            downloaded = true;
-            setTimeout(() => URL.revokeObjectURL(url), 5000);
-        }
-    } catch(e) {
-        console.log('window.open failed:', e);
+// ===== تابع دانلود با FileSaver.js =====
+function downloadFile(blob, fileName) {
+    if (typeof saveAs !== 'undefined') {
+        saveAs(blob, fileName);
+    } else {
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank');
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
     }
-    
-    // روش ۲: link click
-    if (!downloaded) {
-        try {
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = fileName;
-            a.style.display = 'none';
-            document.body.appendChild(a);
-            a.click();
-            setTimeout(() => {
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-            }, 100);
-            downloaded = true;
-        } catch(e) {
-            console.log('link click failed:', e);
-        }
-    }
-    
-    // روش ۳: نمایش لینک
-    if (!downloaded) {
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = fileName;
-        link.target = '_blank';
-        link.textContent = '📥 ' + fileName + ' - کلیک برای دانلود';
-        link.style.cssText = `
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            background: #4caf50;
-            color: white;
-            padding: 20px 30px;
-            border-radius: 10px;
-            text-decoration: none;
-            z-index: 999999;
-            font-size: 16px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-            font-family: 'Vazirmatn', Tahoma;
-        `;
-        link.onclick = function(e) {
-            e.preventDefault();
-            window.open(url, '_blank');
-        };
-        document.body.appendChild(link);
-        
-        setTimeout(() => {
-            if (link.parentNode) {
-                link.parentNode.removeChild(link);
-                URL.revokeObjectURL(url);
-            }
-        }, 15000);
-    }
-    
-    return downloaded;
 }
 
 // ===== صفحه خوش‌آمدگویی =====
@@ -474,6 +411,7 @@ clearBtn.addEventListener('click', () => {
 async function shareFile(blob, fileName) {
     const file = new File([blob], fileName, { type: blob.type });
     
+    // روش ۱: Web Share API
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
             await navigator.share({
@@ -487,15 +425,21 @@ async function shareFile(blob, fileName) {
         }
     }
     
-    // دانلود با forceDownload
-    forceDownload(blob, fileName);
+    // روش ۲: Deep Link ایتا
+    try {
+        const url = URL.createObjectURL(blob);
+        const eitaaShareUrl = `https://eitaa.com/share?url=${encodeURIComponent(url)}`;
+        window.open(eitaaShareUrl, '_blank');
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        return;
+    } catch (err) {
+        console.log('Eitaa deep link failed', err);
+    }
     
-    const isFa = currentLang === 'fa';
-    const message = isFa
-        ? '✅ فایل آماده دانلود است!\n\n📤 برای ارسال در ایتا:\n۱. فایل دانلود شده را پیدا کن\n۲. در چت مورد نظر، روی 📎 کلیک کن\n۳. فایل را انتخاب کن'
-        : '✅ File ready for download!\n\n📤 To send in Eitaa:\n1. Find the downloaded file\n2. Click 📎 in the chat\n3. Select the file';
+    // روش ۳: دانلود + نمایش لینک
+    downloadFile(blob, fileName);
     
-    alert(message);
+    alert('✅ فایل دانلود شد!\n\n📤 برای ارسال در ایتا:\n۱. ایتا را باز کن\n۲. در چت مورد نظر، روی 📎 کلیک کن\n۳. فایل را از Downloads انتخاب کن');
 }
 
 async function shareText(text) {
@@ -597,10 +541,10 @@ function loadImage(src) {
     });
 }
 
-// ===== دانلود با forceDownload =====
+// ===== دانلود با FileSaver =====
 downloadBtn.addEventListener('click', () => {
     if (generatedPdf) {
-        forceDownload(generatedPdf, generatedPdfName);
+        downloadFile(generatedPdf, generatedPdfName);
     } else {
         alert('❌ فایلی برای دانلود وجود ندارد!');
     }
@@ -1035,8 +979,7 @@ async function generateTemplatePDF() {
         lastGeneratedBlob = blob;
         generatedPdfName = fileName;
         
-        // استفاده از forceDownload
-        forceDownload(blob, fileName);
+        downloadFile(blob, fileName);
         
         confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
         addToHistory(currentTemplate, (blob.size / (1024 * 1024)).toFixed(2), 1);
@@ -1492,11 +1435,10 @@ if (convertTextBtn) {
     });
 }
 
-// ===== دانلود متن به PDF با forceDownload =====
 if (textDownloadBtn) {
     textDownloadBtn.addEventListener('click', () => {
         if (textGeneratedPdf) {
-            forceDownload(textGeneratedPdf, textGeneratedPdfName);
+            downloadFile(textGeneratedPdf, textGeneratedPdfName);
         }
     });
 }
