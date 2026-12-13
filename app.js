@@ -1,4 +1,26 @@
-﻿// ===== ترجمه‌ها =====
+﻿// ===== بررسی و راه‌اندازی SDK ایتا =====
+const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+let isEitaaApp = false;
+
+if (window.Eitaa && window.Eitaa.WebApp) {
+    console.log('✅ Eitaa SDK detected');
+    try {
+        window.Eitaa.WebApp.ready();
+        window.Eitaa.WebApp.expand();
+    } catch (e) {
+        console.log('SDK init error:', e);
+    }
+    
+    // فقط در موبایل با SDK کامل، دانلود از طریق ایتا
+    if (isMobileDevice && typeof window.Eitaa.WebApp.downloadFile === 'function') {
+        isEitaaApp = true;
+        console.log('📱 Running in Eitaa mobile app');
+    }
+} else {
+    console.log('⚠️ Running outside Eitaa or in desktop browser');
+}
+
+// ===== ترجمه‌ها =====
 const translations = {
     fa: {
         subtitle: 'اسکن، OCR، تبدیل به PDF',
@@ -138,52 +160,144 @@ function updateTranslations() {
     document.documentElement.dir = currentLang === 'fa' ? 'rtl' : 'ltr';
 }
 
-// ===== تابع دانلود قوی برای WebView ایتا =====
-// ===== تابع دانلود با Data URL (کار می‌کند در همه جا) =====
-// ===== تابع دانلود ساده و مطمئن =====
-// ===== تابع دانلود با پشتیبانی از WebView ایتا =====
-function downloadFile(blob, fileName) {
+// ===== توابع کمکی نمایش لودینگ =====
+function showLoading(text) {
+    const div = document.createElement('div');
+    div.id = 'downloadLoading';
+    div.style.cssText = `
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: linear-gradient(135deg, #0088cc, #006699);
+        color: white;
+        padding: 30px 40px;
+        border-radius: 15px;
+        font-size: 18px;
+        font-weight: bold;
+        font-family: 'Vazirmatn', Tahoma;
+        z-index: 999999;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        text-align: center;
+    `;
+    div.innerHTML = text + '<br><small style="font-size:14px;opacity:0.8;">لطفاً صبر کنید</small>';
+    document.body.appendChild(div);
+    return div;
+}
+
+function hideLoading(el) {
+    if (el && el.parentNode) {
+        el.parentNode.removeChild(el);
+    }
+}
+
+// ===== نمایش دکمه دانلود قابل کلیک (fallback) =====
+function showDownloadButton(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    const btn = document.createElement('a');
+    btn.href = url;
+    btn.download = fileName;
+    btn.textContent = '📥 ' + fileName;
+    btn.style.cssText = `
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: linear-gradient(135deg, #4caf50, #2e7d32);
+        color: white;
+        padding: 25px 40px;
+        border-radius: 15px;
+        text-decoration: none;
+        font-size: 20px;
+        font-weight: bold;
+        font-family: 'Vazirmatn', Tahoma;
+        z-index: 999999;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        text-align: center;
+        animation: pulse 1.5s infinite;
+    `;
+    document.body.appendChild(btn);
+    
+    setTimeout(() => {
+        if (btn.parentNode) btn.parentNode.removeChild(btn);
+        URL.revokeObjectURL(url);
+    }, 30000);
+}
+
+// ===== دانلود با SDK ایتا =====
+async function downloadViaEitaaSDK(blob, fileName) {
+    const loading = showLoading('⏳ در حال آماده‌سازی فایل...');
+    
+    try {
+        const file = new File([blob], fileName, { type: blob.type });
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        // آپلود به file.io (CORS باز دارد)
+        const response = await fetch('https://file.io/?expires=1d', {
+            method: 'POST',
+            body: formData
+        });
+        
+        const data = await response.json();
+        hideLoading(loading);
+        
+        if (data.success && data.link) {
+            console.log('✅ Uploaded:', data.link);
+            
+            window.Eitaa.WebApp.downloadFile({
+                url: data.link,
+                file_name: fileName
+            });
+            
+            setTimeout(() => {
+                alert('✅ فایل آماده دانلود است!\n\nلطفاً پوشه Downloads گوشی خود را بررسی کنید.');
+            }, 500);
+        } else {
+            throw new Error('Upload failed');
+        }
+    } catch (e) {
+        console.log('Eitaa SDK download failed:', e);
+        hideLoading(document.getElementById('downloadLoading'));
+        showDownloadButton(blob, fileName);
+    }
+}
+
+// ===== دانلود با Blob URL (روش استاندارد) =====
+function downloadViaBlobURL(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    
+    setTimeout(() => {
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    }, 100);
+}
+
+// ===== تابع اصلی دانلود =====
+async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
         return;
     }
     
     console.log('📄 Downloading:', fileName, 'Size:', blob.size);
+    console.log('📱 Mobile:', isMobileDevice, '📦 Eitaa SDK:', isEitaaApp);
     
-    // تبدیل به File
-    const file = new File([blob], fileName, { type: blob.type });
-    
-    // روش ۱: Web Share API (در موبایل کار می‌کند)
-    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        navigator.share({
-            files: [file],
-            title: 'PDF File',
-            text: fileName
-        }).then(() => {
-            console.log('✅ Shared successfully');
-        }).catch((err) => {
-            console.log('Share canceled:', err);
-            showDownloadInstructions(fileName);
-        });
+    // در موبایل با SDK ایتا: آپلود + downloadFile
+    if (isEitaaApp) {
+        await downloadViaEitaaSDK(blob, fileName);
         return;
     }
     
-    // روش ۲: نمایش دستورالعمل
-    showDownloadInstructions(fileName);
+    // در دسکتاپ یا بدون SDK: Blob URL
+    downloadViaBlobURL(blob, fileName);
 }
 
-// ===== نمایش دستورالعمل دانلود =====
-function showDownloadInstructions(fileName) {
-    const msg = `📄 فایل آماده است: ${fileName}\n\n` +
-                `⚠️ به دلیل محدودیت‌های WebView ایتا، دانلود مستقیم امکان‌پذیر نیست.\n\n` +
-                `✅ راه‌حل:\n` +
-                `۱. روی منوی سه نقطه (⋮) بالای صفحه کلیک کن\n` +
-                `۲. گزینه "باز کردن در مرورگر" را انتخاب کن\n` +
-                `۳. در مرورگر Chrome، دکمه دانلود را بزن\n\n` +
-                `یا از دکمه "اشتراک‌گذاری" استفاده کن.`;
-    
-    alert(msg);
-}
 // ===== صفحه خوش‌آمدگویی =====
 const welcomeOverlay = document.getElementById('welcomeOverlay');
 const welcomeStartBtn = document.getElementById('welcomeStartBtn');
@@ -191,13 +305,9 @@ const welcomeStartBtn = document.getElementById('welcomeStartBtn');
 const hasSeenWelcome = localStorage.getItem('hasSeenWelcome');
 
 if (hasSeenWelcome === 'true') {
-    if (welcomeOverlay) {
-        welcomeOverlay.classList.add('hidden');
-    }
+    if (welcomeOverlay) welcomeOverlay.classList.add('hidden');
 } else {
-    if (welcomeOverlay) {
-        welcomeOverlay.classList.remove('hidden');
-    }
+    if (welcomeOverlay) welcomeOverlay.classList.remove('hidden');
 }
 
 if (welcomeStartBtn) {
@@ -209,10 +319,7 @@ if (welcomeStartBtn) {
         
         setTimeout(() => {
             welcomeOverlay.classList.add('hidden');
-            
-            setTimeout(() => {
-                showCongratulations();
-            }, 300);
+            setTimeout(() => showCongratulations(), 300);
         }, 400);
     });
 }
@@ -443,11 +550,9 @@ clearBtn.addEventListener('click', () => {
 });
 
 // ===== اشتراک‌گذاری =====
-// ===== اشتراک‌گذاری =====
 async function shareFile(blob, fileName) {
     const file = new File([blob], fileName, { type: blob.type });
     
-    // روش ۱: Web Share API
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
             await navigator.share({
@@ -461,16 +566,7 @@ async function shareFile(blob, fileName) {
         }
     }
     
-    // روش ۲: دانلود با تابع downloadFile (که در بالای کد تعریف شده)
-    downloadFile(blob, fileName);
-    
-    // نمایش پیام به کاربر
-    const isFa = currentLang === 'fa';
-    const message = isFa
-        ? '✅ فایل آماده دانلود است!\n\n📤 برای ارسال در ایتا:\n۱. ایتا را باز کن\n۲. در چت مورد نظر، روی 📎 کلیک کن\n۳. فایل را از Downloads انتخاب کن'
-        : '✅ File ready for download!\n\n📤 To send in Eitaa:\n1. Open Eitaa\n2. Click 📎 in the chat\n3. Select file from Downloads';
-    
-    alert(message);
+    await downloadFile(blob, fileName);
 }
 
 async function shareText(text) {
@@ -572,7 +668,7 @@ function loadImage(src) {
     });
 }
 
-// ===== دانلود با روش بهینه =====
+// ===== دانلود با SDK ایتا =====
 downloadBtn.addEventListener('click', () => {
     if (generatedPdf) {
         downloadFile(generatedPdf, generatedPdfName);
@@ -1010,8 +1106,7 @@ async function generateTemplatePDF() {
         lastGeneratedBlob = blob;
         generatedPdfName = fileName;
         
-        // دانلود با روش بهینه
-        downloadFile(blob, fileName);
+        await downloadFile(blob, fileName);
         
         confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
         addToHistory(currentTemplate, (blob.size / (1024 * 1024)).toFixed(2), 1);
@@ -1467,7 +1562,7 @@ if (convertTextBtn) {
     });
 }
 
-// ===== دانلود متن به PDF با روش بهینه =====
+// ===== دانلود متن به PDF =====
 if (textDownloadBtn) {
     textDownloadBtn.addEventListener('click', () => {
         if (textGeneratedPdf) {
