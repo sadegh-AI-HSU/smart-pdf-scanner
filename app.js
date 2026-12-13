@@ -192,6 +192,7 @@ if (isEitaaApp) {
 // ===== تابع دانلود =====
 // ===== تابع دانلود نهایی (کار در WebView ایتا) =====
 // ===== تابع دانلود نهایی با SDK ایتا =====
+// ===== تابع دانلود نهایی با tmpfiles.org =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
@@ -200,19 +201,19 @@ async function downloadFile(blob, fileName) {
     
     console.log('📄 Downloading:', fileName, 'Size:', blob.size);
     
-    // اگر در ایتا هستیم
+    // اگر در ایتا هستیم → آپلود + SDK
     if (isEitaaApp && window.Eitaa && window.Eitaa.WebApp) {
-        const loading = showLoading('⏳ در حال آماده‌سازی فایل...');
+        const loading = showLoading('⏳ در حال آپلود فایل...');
         
         try {
-            // آپلود به file.io
-            const file = new File([blob], fileName, { type: blob.type });
+            // ساخت FormData
             const formData = new FormData();
-            formData.append('file', file);
+            formData.append('file', new File([blob], fileName, { type: blob.type }));
             
-            console.log('📤 Uploading...');
+            console.log('📤 Uploading to tmpfiles.org...');
             
-            const response = await fetch('https://file.io/?expires=1d', {
+            // آپلود به tmpfiles.org
+            const response = await fetch('https://tmpfiles.org/api/v1/upload', {
                 method: 'POST',
                 body: formData
             });
@@ -220,28 +221,47 @@ async function downloadFile(blob, fileName) {
             const data = await response.json();
             hideLoading(loading);
             
-            if (data.success && data.link) {
-                console.log('✅ Uploaded:', data.link);
+            console.log('📦 Response:', data);
+            
+            if (data.status === 'success' && data.data && data.data.url) {
+                // ساخت URL مستقیم دانلود
+                // فرمت: https://tmpfiles.org/dl/FILE_ID/FILE_NAME
+                const fileUrl = data.data.url.replace('tmpfiles.org/', 'tmpfiles.org/dl/');
                 
-                // اضافه کردن پسوند به URL
-                const urlWithExtension = data.link + '?filename=' + fileName;
+                console.log('✅ Download URL:', fileUrl);
                 
-                // استفاده از SDK ایتا
-                window.Eitaa.WebApp.downloadFile({
-                    url: urlWithExtension,
-                    file_name: fileName
-                });
+                // بررسی متد موجود در SDK
+                if (typeof window.Eitaa.WebApp.downloadFile === 'function') {
+                    // استفاده از SDK رسمی ایتا
+                    window.Eitaa.WebApp.downloadFile({
+                        url: fileUrl,
+                        file_name: fileName
+                    });
+                    
+                    alert('✅ فایل در حال دانلود است!\n\nلطفاً پوشه Downloads گوشی را بررسی کنید.');
+                    return;
+                }
                 
-                alert('✅ فایل در حال دانلود است!\n\nلطفاً پوشه Downloads را بررسی کنید.');
+                if (typeof window.Eitaa.WebApp.openLink === 'function') {
+                    // fallback: باز کردن لینک
+                    window.Eitaa.WebApp.openLink(fileUrl, { try_browser: true });
+                    alert('✅ لینک دانلود باز شد!');
+                    return;
+                }
+                
+                // fallback نهایی
+                window.open(fileUrl, '_blank');
                 return;
             }
             
-            throw new Error('Upload failed');
+            throw new Error(data.message || 'Upload failed');
             
         } catch (e) {
             console.log('❌ Error:', e);
             hideLoading(document.getElementById('downloadLoading'));
-            alert('❌ خطا در دانلود: ' + e.message + '\n\nلطفاً برنامک را در مرورگر باز کنید.');
+            
+            // fallback: نمایش لینک قابل کلیک
+            showDownloadLink(blob, fileName);
         }
         
         return;
@@ -259,6 +279,59 @@ async function downloadFile(blob, fileName) {
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
     }, 100);
+}
+
+// ===== توابع کمکی =====
+function showLoading(text) {
+    const div = document.createElement('div');
+    div.id = 'downloadLoading';
+    div.style.cssText = `
+        position: fixed; top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        background: linear-gradient(135deg, #0088cc, #006699);
+        color: white; padding: 30px 40px; border-radius: 15px;
+        font-size: 18px; font-weight: bold;
+        font-family: 'Vazirmatn', Tahoma;
+        z-index: 999999; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        text-align: center;
+    `;
+    div.innerHTML = text + '<br><small style="font-size:14px;opacity:0.8;">لطفاً صبر کنید</small>';
+    document.body.appendChild(div);
+    return div;
+}
+
+function hideLoading(el) {
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+}
+
+function showDownloadLink(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    const div = document.createElement('div');
+    div.style.cssText = `
+        position: fixed; top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        background: linear-gradient(135deg, #0088cc, #006699);
+        color: white; padding: 30px; border-radius: 15px;
+        font-family: 'Vazirmatn', Tahoma;
+        z-index: 999999; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        text-align: center; max-width: 90%;
+    `;
+    div.innerHTML = `
+        <h3 style="margin: 0 0 15px 0; font-size: 18px;">📄 فایل آماده است</h3>
+        <p style="margin: 0 0 20px 0; font-size: 14px; opacity: 0.9;">
+            برای دانلود، روی دکمه زیر کلیک کنید:
+        </p>
+        <a href="${url}" download="${fileName}" 
+           style="display: inline-block; background: #4caf50; color: white; padding: 15px 30px; border-radius: 10px; text-decoration: none; font-weight: bold; font-size: 16px; margin: 5px;">
+            📥 دانلود ${fileName}
+        </a>
+        <br>
+        <button onclick="this.parentElement.remove(); URL.revokeObjectURL('${url}')" 
+                style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 10px 20px; border-radius: 8px; margin-top: 15px; cursor: pointer; font-family: inherit;">
+            ✕ بستن
+        </button>
+    `;
+    document.body.appendChild(div);
 }
 
 // ===== توابع کمکی =====
