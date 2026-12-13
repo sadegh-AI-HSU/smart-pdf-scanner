@@ -1,23 +1,26 @@
-﻿// ===== بررسی و راه‌اندازی SDK ایتا =====
+﻿// ===== اطلاعات نسخه =====
+const APP_VERSION = '1.0.0';
+const APP_BUILD_DATE = '1403/09/22';
+
+// ===== بررسی SDK ایتا =====
 const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 let isEitaaApp = false;
 
 if (window.Eitaa && window.Eitaa.WebApp) {
     console.log('✅ Eitaa SDK detected');
+    console.log('📋 Available methods:', Object.keys(window.Eitaa.WebApp));
     try {
         window.Eitaa.WebApp.ready();
         window.Eitaa.WebApp.expand();
     } catch (e) {
         console.log('SDK init error:', e);
     }
-    
-    // فقط در موبایل با SDK کامل، دانلود از طریق ایتا
-    if (isMobileDevice && typeof window.Eitaa.WebApp.downloadFile === 'function') {
+    if (isMobileDevice) {
         isEitaaApp = true;
         console.log('📱 Running in Eitaa mobile app');
     }
 } else {
-    console.log('⚠️ Running outside Eitaa or in desktop browser');
+    console.log('⚠️ Running outside Eitaa');
 }
 
 // ===== ترجمه‌ها =====
@@ -57,12 +60,12 @@ const translations = {
         readyToRecord: 'آماده ضبط صدا...',
         transcribedText: '📝 متن تبدیل شده:',
         clearText: '🗑️ پاک کردن',
-        voiceInfo: '💡 نکته: برای بهترین نتیجه، در محیط ساکت صحبت کنید. این قابلیت در مرورگر Chrome بهترین عملکرد را دارد.',
-        noSpeech: 'صدایی تشخیص داده نشد. دوباره تلاش کنید.',
+        voiceInfo: '💡 نکته: برای بهترین نتیجه، در محیط ساکت صحبت کنید.',
+        noSpeech: 'صدایی تشخیص داده نشد.',
         noMic: 'میکروفون پیدا نشد.',
         micDenied: 'دسترسی به میکروفون رد شد.',
-        networkError: 'خطای شبکه. اینترنت را چک کنید.',
-        notSupported: 'مرورگر شما پشتیبانی نمی‌کند. لطفاً از Chrome استفاده کنید.',
+        networkError: 'خطای شبکه.',
+        notSupported: 'مرورگر شما پشتیبانی نمی‌کند.',
         textToPdfTitle: '📝 تبدیل متن به PDF',
         enterText: '✍️ متن خود را وارد کنید:',
         fontSize: '🔤 اندازه فونت:',
@@ -81,7 +84,7 @@ const translations = {
         sureDelete: 'آیا مطمئن هستید؟',
         processingImage: 'در حال پردازش تصویر...',
         shareToEitaa: '📤 ارسال به ایتا',
-        sdkNotAvailable: '⚠️ اشتراک‌گذاری پشتیبانی نمی‌شود. فایل دانلود شد.'
+        sdkNotAvailable: '⚠️ اشتراک‌گذاری پشتیبانی نمی‌شود.'
     },
     en: {
         subtitle: 'Scan, OCR, Convert to PDF',
@@ -118,12 +121,12 @@ const translations = {
         readyToRecord: 'Ready to record...',
         transcribedText: '📝 Transcribed Text:',
         clearText: '🗑️ Clear',
-        voiceInfo: '💡 Tip: For best results, speak in a quiet environment. This feature works best in Chrome browser.',
-        noSpeech: 'No speech detected. Try again.',
+        voiceInfo: '💡 Tip: For best results, speak in a quiet environment.',
+        noSpeech: 'No speech detected.',
         noMic: 'Microphone not found.',
         micDenied: 'Microphone access denied.',
-        networkError: 'Network error. Check your internet.',
-        notSupported: 'Your browser does not support this. Please use Chrome.',
+        networkError: 'Network error.',
+        notSupported: 'Your browser does not support this.',
         textToPdfTitle: '📝 Text to PDF Converter',
         enterText: '✍️ Enter your text:',
         fontSize: '🔤 Font Size:',
@@ -142,7 +145,7 @@ const translations = {
         sureDelete: 'Are you sure?',
         processingImage: 'Processing image...',
         shareToEitaa: '📤 Send to Eitaa',
-        sdkNotAvailable: '⚠️ Sharing not supported. File downloaded.'
+        sdkNotAvailable: '⚠️ Sharing not supported.'
     }
 };
 
@@ -160,24 +163,25 @@ function updateTranslations() {
     document.documentElement.dir = currentLang === 'fa' ? 'rtl' : 'ltr';
 }
 
-// ===== توابع کمکی نمایش لودینگ =====
+// ===== نمایش نسخه =====
+const versionDisplay = document.getElementById('versionDisplay');
+if (versionDisplay) {
+    versionDisplay.textContent = `نسخه ${APP_VERSION} | ${APP_BUILD_DATE}`;
+}
+console.log(`%c📄 Smart PDF Scanner v${APP_VERSION}`, 'color: #0088cc; font-size: 16px; font-weight: bold;');
+
+// ===== توابع کمکی =====
 function showLoading(text) {
     const div = document.createElement('div');
     div.id = 'downloadLoading';
     div.style.cssText = `
-        position: fixed;
-        top: 50%;
-        left: 50%;
+        position: fixed; top: 50%; left: 50%;
         transform: translate(-50%, -50%);
         background: linear-gradient(135deg, #0088cc, #006699);
-        color: white;
-        padding: 30px 40px;
-        border-radius: 15px;
-        font-size: 18px;
-        font-weight: bold;
+        color: white; padding: 30px 40px; border-radius: 15px;
+        font-size: 18px; font-weight: bold;
         font-family: 'Vazirmatn', Tahoma;
-        z-index: 999999;
-        box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        z-index: 999999; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
         text-align: center;
     `;
     div.innerHTML = text + '<br><small style="font-size:14px;opacity:0.8;">لطفاً صبر کنید</small>';
@@ -186,96 +190,37 @@ function showLoading(text) {
 }
 
 function hideLoading(el) {
-    if (el && el.parentNode) {
-        el.parentNode.removeChild(el);
-    }
+    if (el && el.parentNode) el.parentNode.removeChild(el);
 }
 
-// ===== نمایش دکمه دانلود قابل کلیک (fallback) =====
-function showDownloadButton(blob, fileName) {
+function showDownloadLink(blob, fileName) {
     const url = URL.createObjectURL(blob);
-    const btn = document.createElement('a');
-    btn.href = url;
-    btn.download = fileName;
-    btn.textContent = '📥 ' + fileName;
-    btn.style.cssText = `
-        position: fixed;
-        top: 50%;
-        left: 50%;
+    const div = document.createElement('div');
+    div.style.cssText = `
+        position: fixed; top: 50%; left: 50%;
         transform: translate(-50%, -50%);
-        background: linear-gradient(135deg, #4caf50, #2e7d32);
-        color: white;
-        padding: 25px 40px;
-        border-radius: 15px;
-        text-decoration: none;
-        font-size: 20px;
-        font-weight: bold;
+        background: linear-gradient(135deg, #0088cc, #006699);
+        color: white; padding: 30px; border-radius: 15px;
         font-family: 'Vazirmatn', Tahoma;
-        z-index: 999999;
-        box-shadow: 0 10px 40px rgba(0,0,0,0.5);
-        text-align: center;
-        animation: pulse 1.5s infinite;
+        z-index: 999999; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        text-align: center; max-width: 90%;
     `;
-    document.body.appendChild(btn);
-    
-    setTimeout(() => {
-        if (btn.parentNode) btn.parentNode.removeChild(btn);
-        URL.revokeObjectURL(url);
-    }, 30000);
-}
-
-// ===== دانلود با SDK ایتا =====
-async function downloadViaEitaaSDK(blob, fileName) {
-    const loading = showLoading('⏳ در حال آماده‌سازی فایل...');
-    
-    try {
-        const file = new File([blob], fileName, { type: blob.type });
-        const formData = new FormData();
-        formData.append('file', file);
-        
-        // آپلود به file.io (CORS باز دارد)
-        const response = await fetch('https://file.io/?expires=1d', {
-            method: 'POST',
-            body: formData
-        });
-        
-        const data = await response.json();
-        hideLoading(loading);
-        
-        if (data.success && data.link) {
-            console.log('✅ Uploaded:', data.link);
-            
-            window.Eitaa.WebApp.downloadFile({
-                url: data.link,
-                file_name: fileName
-            });
-            
-            setTimeout(() => {
-                alert('✅ فایل آماده دانلود است!\n\nلطفاً پوشه Downloads گوشی خود را بررسی کنید.');
-            }, 500);
-        } else {
-            throw new Error('Upload failed');
-        }
-    } catch (e) {
-        console.log('Eitaa SDK download failed:', e);
-        hideLoading(document.getElementById('downloadLoading'));
-        showDownloadButton(blob, fileName);
-    }
-}
-
-// ===== دانلود با Blob URL (روش استاندارد) =====
-function downloadViaBlobURL(blob, fileName) {
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    
-    setTimeout(() => {
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-    }, 100);
+    div.innerHTML = `
+        <h3 style="margin: 0 0 15px 0; font-size: 18px;">📄 فایل آماده است</h3>
+        <p style="margin: 0 0 20px 0; font-size: 14px; opacity: 0.9;">
+            برای دانلود، روی دکمه زیر کلیک کنید:
+        </p>
+        <a href="${url}" download="${fileName}" 
+           style="display: inline-block; background: #4caf50; color: white; padding: 15px 30px; border-radius: 10px; text-decoration: none; font-weight: bold; font-size: 16px; margin: 5px;">
+            📥 دانلود ${fileName}
+        </a>
+        <br>
+        <button onclick="this.parentElement.remove(); URL.revokeObjectURL('${url}')" 
+                style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 10px 20px; border-radius: 8px; margin-top: 15px; cursor: pointer; font-family: inherit;">
+            ✕ بستن
+        </button>
+    `;
+    document.body.appendChild(div);
 }
 
 // ===== تابع اصلی دانلود =====
@@ -288,20 +233,83 @@ async function downloadFile(blob, fileName) {
     console.log('📄 Downloading:', fileName, 'Size:', blob.size);
     console.log('📱 Mobile:', isMobileDevice, '📦 Eitaa SDK:', isEitaaApp);
     
-    // در موبایل با SDK ایتا: آپلود + downloadFile
-    if (isEitaaApp) {
-        await downloadViaEitaaSDK(blob, fileName);
+    // در دسکتاپ: دانلود مستقیم
+    if (!isEitaaApp) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }, 100);
         return;
     }
     
-    // در دسکتاپ یا بدون SDK: Blob URL
-    downloadViaBlobURL(blob, fileName);
+    // در موبایل با SDK ایتا
+    const loading = showLoading('⏳ در حال آماده‌سازی فایل...');
+    
+    try {
+        const file = new File([blob], fileName, { type: blob.type });
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        console.log('📤 Uploading to file.io...');
+        
+        const response = await fetch('https://file.io/?expires=1d', {
+            method: 'POST',
+            body: formData
+        });
+        
+        const data = await response.json();
+        hideLoading(loading);
+        
+        if (!data.success || !data.link) {
+            throw new Error('Upload failed');
+        }
+        
+        const fileUrl = data.link;
+        console.log('✅ Uploaded:', fileUrl);
+        
+        // روش ۱: downloadFile
+        if (typeof window.Eitaa.WebApp.downloadFile === 'function') {
+            console.log('📥 Using downloadFile SDK');
+            window.Eitaa.WebApp.downloadFile({
+                url: fileUrl,
+                file_name: fileName
+            });
+            setTimeout(() => {
+                alert('✅ فایل آماده دانلود است!\n\nلطفاً پوشه Downloads گوشی خود را بررسی کنید.');
+            }, 500);
+            return;
+        }
+        
+        // روش ۲: openLink
+        if (typeof window.Eitaa.WebApp.openLink === 'function') {
+            console.log('🔗 Using openLink SDK');
+            window.Eitaa.WebApp.openLink(fileUrl, { try_browser: true });
+            alert('✅ لینک دانلود در مرورگر باز شد!');
+            return;
+        }
+        
+        // روش ۳: window.open
+        console.log('🌐 Using window.open');
+        window.open(fileUrl, '_blank');
+        alert('✅ لینک دانلود باز شد!');
+        return;
+        
+    } catch (e) {
+        console.log('❌ Download error:', e);
+        hideLoading(document.getElementById('downloadLoading'));
+        showDownloadLink(blob, fileName);
+    }
 }
 
 // ===== صفحه خوش‌آمدگویی =====
 const welcomeOverlay = document.getElementById('welcomeOverlay');
 const welcomeStartBtn = document.getElementById('welcomeStartBtn');
-
 const hasSeenWelcome = localStorage.getItem('hasSeenWelcome');
 
 if (hasSeenWelcome === 'true') {
@@ -314,9 +322,7 @@ if (welcomeStartBtn) {
     welcomeStartBtn.addEventListener('click', () => {
         welcomeOverlay.style.animation = 'fadeOut 0.4s ease';
         welcomeOverlay.style.opacity = '0';
-        
         localStorage.setItem('hasSeenWelcome', 'true');
-        
         setTimeout(() => {
             welcomeOverlay.classList.add('hidden');
             setTimeout(() => showCongratulations(), 300);
@@ -327,9 +333,8 @@ if (welcomeStartBtn) {
 function showCongratulations() {
     const isFa = currentLang === 'fa';
     const message = isFa
-        ? '🎉 خوش آمدید!\n\nممنون که اسکنر هوشمند PDF را انتخاب کردید.\n\n✨ آماده‌اید شروع کنید؟\nاز تب‌های پایین استفاده کنید:\n\n📷 اسکنر - برای تبدیل عکس\n🎨 قالب‌ها - برای رزومه و فاکتور\n🔍 OCR - برای استخراج متن\n🎤 صدا - برای تبدیل گفتار\n📝 متن - برای تبدیل به PDF\n\nموفق باشید! 🚀'
-        : '🎉 Welcome!\n\nThank you for choosing Smart PDF Scanner.\n\n✨ Ready to start?\nUse the tabs below:\n\n📷 Scanner - Convert images\n🎨 Templates - Resume & Invoice\n🔍 OCR - Extract text\n🎤 Voice - Speech to text\n📝 Text - Convert to PDF\n\nGood luck! 🚀';
-    
+        ? '🎉 خوش آمدید!\n\nممنون که اسکنر هوشمند PDF را انتخاب کردید.\n\n✨ از تب‌های پایین استفاده کنید:\n📷 اسکنر | 🎨 قالب‌ها | 🔍 OCR\n🎤 صدا | 📝 متن به PDF\n\nموفق باشید! 🚀'
+        : '🎉 Welcome!\n\nThank you for choosing Smart PDF Scanner.\n\n✨ Use the tabs below:\n📷 Scanner | 🎨 Templates | 🔍 OCR\n🎤 Voice | 📝 Text to PDF\n\nGood luck! 🚀';
     alert(message);
 }
 
@@ -355,7 +360,6 @@ let lastGeneratedBlob = null;
 let textGeneratedPdf = null;
 let textGeneratedPdfName = '';
 
-// ===== عکس‌های پیش‌فرض =====
 const defaultPhotos = {
     male: 'data:image/svg+xml;base64,' + btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><rect width="200" height="200" fill="#4A90E2"/><circle cx="100" cy="75" r="40" fill="#FFF"/><path d="M 40 180 Q 40 120 100 120 Q 160 120 160 180 L 160 200 L 40 200 Z" fill="#FFF"/></svg>`),
     female: 'data:image/svg+xml;base64,' + btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><rect width="200" height="200" fill="#E91E63"/><circle cx="100" cy="75" r="40" fill="#FFF"/><path d="M 30 180 Q 30 110 100 110 Q 170 110 170 180 L 170 200 L 30 200 Z" fill="#FFF"/><path d="M 60 50 Q 100 20 140 50 Q 150 70 140 90 Q 100 70 60 90 Q 50 70 60 50 Z" fill="#FFF"/></svg>`)
@@ -668,7 +672,6 @@ function loadImage(src) {
     });
 }
 
-// ===== دانلود با SDK ایتا =====
 downloadBtn.addEventListener('click', () => {
     if (generatedPdf) {
         downloadFile(generatedPdf, generatedPdfName);
@@ -1001,7 +1004,6 @@ function updateInvoiceItem(index, field, value) {
     invoiceItems[index][field] = field === 'name' ? value : parseFloat(value) || 0;
 }
 
-// ===== تاریخ شمسی =====
 function getFormattedDate(dateStr) {
     if (!dateStr) return '';
     const dateType = document.getElementById('dateType').value;
@@ -1029,7 +1031,6 @@ function getFormattedDate(dateStr) {
     return dateStr;
 }
 
-// ===== تولید PDF قالب =====
 async function generateTemplatePDF() {
     if (!currentTemplate) return;
     const template = templates[currentTemplate];
@@ -1315,7 +1316,7 @@ if (!SpeechRecognition) {
     if (recordBtn) {
         recordBtn.disabled = true;
         recordBtn.style.opacity = '0.5';
-        voiceStatus.innerHTML = '<span style="color: var(--danger);">⚠️ مرورگر شما از تبدیل صدا پشتیبانی نمی‌کند. لطفاً از Chrome استفاده کنید.</span>';
+        voiceStatus.innerHTML = '<span style="color: var(--danger);">⚠️ مرورگر شما از تبدیل صدا پشتیبانی نمی‌کند.</span>';
     }
 } else {
     recognition = new SpeechRecognition();
@@ -1354,14 +1355,11 @@ if (!SpeechRecognition) {
             default: errorMsg = t('error') + ' ' + event.error;
         }
         voiceStatus.innerHTML = '<span style="color: var(--danger);">⚠️ ' + errorMsg + '</span>';
-        if (isRecording) {
-            recognition.stop();
-        }
+        if (isRecording) recognition.stop();
     };
 
     recognition.onresult = (event) => {
         let interimTranscript = '';
-        
         for (let i = event.resultIndex; i < event.results.length; i++) {
             const transcript = event.results[i][0].transcript;
             if (event.results[i].isFinal) {
@@ -1370,31 +1368,21 @@ if (!SpeechRecognition) {
                 interimTranscript += transcript;
             }
         }
-        
         voiceText.textContent = finalTranscript.trim();
         voiceInterim.textContent = interimTranscript;
-        
         voiceText.scrollTop = voiceText.scrollHeight;
     };
 }
 
 if (recordBtn) {
     recordBtn.addEventListener('click', () => {
-        if (!recognition) {
-            alert(t('notSupported'));
-            return;
-        }
-
+        if (!recognition) { alert(t('notSupported')); return; }
         if (isRecording) {
             recognition.stop();
         } else {
             finalTranscript = voiceText.textContent.trim();
             recognition.lang = voiceLang.value;
-            try {
-                recognition.start();
-            } catch (e) {
-                console.error('Error starting recognition:', e);
-            }
+            try { recognition.start(); } catch (e) { console.error(e); }
         }
     });
 }
@@ -1414,18 +1402,14 @@ if (voiceLang) {
 if (copyVoiceBtn) {
     copyVoiceBtn.addEventListener('click', () => {
         const text = voiceText.textContent.trim();
-        if (text) {
-            navigator.clipboard.writeText(text).then(() => alert(t('textCopied')));
-        }
+        if (text) navigator.clipboard.writeText(text).then(() => alert(t('textCopied')));
     });
 }
 
 if (shareVoiceBtn) {
     shareVoiceBtn.addEventListener('click', () => {
         const text = voiceText.textContent.trim();
-        if (text) {
-            shareText(text);
-        }
+        if (text) shareText(text);
     });
 }
 
@@ -1562,20 +1546,15 @@ if (convertTextBtn) {
     });
 }
 
-// ===== دانلود متن به PDF =====
 if (textDownloadBtn) {
     textDownloadBtn.addEventListener('click', () => {
-        if (textGeneratedPdf) {
-            downloadFile(textGeneratedPdf, textGeneratedPdfName);
-        }
+        if (textGeneratedPdf) downloadFile(textGeneratedPdf, textGeneratedPdfName);
     });
 }
 
 if (textShareBtn) {
     textShareBtn.addEventListener('click', () => {
-        if (textGeneratedPdf) {
-            shareFile(textGeneratedPdf, textGeneratedPdfName);
-        }
+        if (textGeneratedPdf) shareFile(textGeneratedPdf, textGeneratedPdfName);
     });
 }
 

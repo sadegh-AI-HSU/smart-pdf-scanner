@@ -219,17 +219,6 @@ body {
     background: var(--bg);
     color: var(--text);
 }
-.checkbox-group label {
-    display: flex !important;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-    font-weight: normal !important;
-}
-.checkbox-group input[type="checkbox"] {
-    width: auto !important;
-    margin: 0;
-}
 .color-picker-wrapper { display: flex; align-items: center; gap: 12px; }
 .color-picker-wrapper input[type="color"] {
     width: 60px; height: 40px;
@@ -556,6 +545,7 @@ body {
 }
 
 .footer { text-align: center; padding: 20px 0; color: var(--text-light); font-size: 12px; }
+.version-text { font-size: 11px; color: var(--text-light); margin-top: 8px; opacity: 0.7; font-family: monospace; }
 
 @media (max-width: 400px) {
     body { padding: 10px; }
@@ -564,7 +554,7 @@ body {
     .templates-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
-/* ===== صفحه خوش‌آمدگویی ===== */
+/* صفحه خوش‌آمدگویی */
 .welcome-overlay {
     position: fixed;
     top: 0;
@@ -580,11 +570,7 @@ body {
     padding: 20px;
     animation: fadeIn 0.5s ease;
 }
-
-.welcome-overlay.hidden {
-    display: none;
-}
-
+.welcome-overlay.hidden { display: none; }
 .welcome-card {
     background: linear-gradient(135deg, #0a1628 0%, #1a2f4e 100%);
     border-radius: 20px;
@@ -598,31 +584,26 @@ body {
     color: white;
     animation: slideUp 0.5s ease;
 }
-
 @keyframes slideUp {
     from { opacity: 0; transform: translateY(30px); }
     to { opacity: 1; transform: translateY(0); }
 }
-
 .welcome-header {
     text-align: center;
     margin-bottom: 25px;
     padding-bottom: 20px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
-
 .welcome-logo {
     font-size: 70px;
     margin-bottom: 15px;
     display: inline-block;
     animation: bounce 2s infinite;
 }
-
 @keyframes bounce {
     0%, 100% { transform: translateY(0); }
     50% { transform: translateY(-10px); }
 }
-
 .welcome-title {
     font-size: 28px;
     font-weight: bold;
@@ -632,15 +613,8 @@ body {
     -webkit-text-fill-color: transparent;
     background-clip: text;
 }
-
-.welcome-subtitle {
-    font-size: 14px;
-    color: #a0b8d8;
-    font-weight: 300;
-}
-
+.welcome-subtitle { font-size: 14px; color: #a0b8d8; font-weight: 300; }
 .welcome-body { margin-bottom: 25px; }
-
 .welcome-section {
     background: rgba(255, 255, 255, 0.05);
     padding: 18px;
@@ -648,25 +622,9 @@ body {
     margin-bottom: 18px;
     border-left: 3px solid #4A90E2;
 }
-
-.welcome-section h3 {
-    font-size: 16px;
-    margin-bottom: 10px;
-    color: #4A90E2;
-}
-
-.welcome-section p {
-    font-size: 13px;
-    line-height: 1.8;
-    color: #d0e0f0;
-}
-
-.welcome-features {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
+.welcome-section h3 { font-size: 16px; margin-bottom: 10px; color: #4A90E2; }
+.welcome-section p { font-size: 13px; line-height: 1.8; color: #d0e0f0; }
+.welcome-features { display: flex; flex-direction: column; gap: 10px; }
 .feature-item {
     background: rgba(255, 255, 255, 0.05);
     padding: 10px 15px;
@@ -676,13 +634,11 @@ body {
     border: 1px solid rgba(255, 255, 255, 0.08);
     transition: all 0.3s;
 }
-
 .feature-item:hover {
     background: rgba(74, 144, 226, 0.15);
     border-color: rgba(74, 144, 226, 0.3);
     transform: translateX(-3px);
 }
-
 .welcome-start-btn {
     width: 100%;
     background: linear-gradient(135deg, #4A90E2, #0088cc);
@@ -697,25 +653,12 @@ body {
     font-family: inherit;
     box-shadow: 0 4px 15px rgba(74, 144, 226, 0.4);
 }
-
 .welcome-start-btn:hover {
     transform: translateY(-2px);
     box-shadow: 0 6px 20px rgba(74, 144, 226, 0.6);
 }
-
-.welcome-start-btn:active { transform: translateY(0); }
-
-.welcome-footer {
-    text-align: center;
-    margin-top: 15px;
-    font-size: 12px;
-    color: #8090a8;
-}
-
-[data-theme="dark"] .welcome-card {
-    background: linear-gradient(135deg, #000814 0%, #001d3d 100%);
-}
-
+.welcome-footer { text-align: center; margin-top: 15px; font-size: 12px; color: #8090a8; }
+[data-theme="dark"] .welcome-card { background: linear-gradient(135deg, #000814 0%, #001d3d 100%); }
 @media (max-width: 400px) {
     .welcome-card { padding: 20px 15px; }
     .welcome-logo { font-size: 60px; }
@@ -723,15 +666,7 @@ body {
     .welcome-section p { font-size: 12px; }
     .feature-item { font-size: 12px; padding: 8px 12px; }
 }
-
 @keyframes fadeOut {
     from { opacity: 1; }
     to { opacity: 0; }
-}
-.version-text {
-    font-size: 11px;
-    color: var(--text-light);
-    margin-top: 8px;
-    opacity: 0.7;
-    font-family: monospace;
 }
