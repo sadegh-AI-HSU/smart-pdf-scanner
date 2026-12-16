@@ -80,7 +80,8 @@ const translations = {
         shareToEitaa: '📤 ارسال به ایتا',
         openInBrowser: '🌐 باز کردن در مرورگر',
         uploadingFile: '⏳ در حال آپلود فایل...',
-        downloadReady: '✅ فایل آماده دانلود است!'
+        downloadReady: '✅ فایل آماده دانلود است!',
+        uploadFailed: '❌ خطا در آپلود'
     },
     en: {
         subtitle: 'Scan, OCR, Convert to PDF',
@@ -143,7 +144,8 @@ const translations = {
         shareToEitaa: '📤 Send to Eitaa',
         openInBrowser: '🌐 Open in Browser',
         uploadingFile: '⏳ Uploading file...',
-        downloadReady: '✅ File ready for download!'
+        downloadReady: '✅ File ready for download!',
+        uploadFailed: '❌ Upload failed'
     }
 };
 
@@ -192,18 +194,14 @@ function hideLoading(el) {
 
 // ===== آپلود به filebin.net =====
 async function uploadToFilebin(file) {
-    // ساخت bin ID یکتا
     const binId = 'pdf_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
     const fileName = file.name || 'document.pdf';
     
     console.log('📤 Uploading to filebin.net...', binId);
     
-    // آپلود فایل
     const response = await fetch(`https://filebin.net/${binId}/${fileName}`, {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/octet-stream'
-        },
+        headers: { 'Content-Type': 'application/octet-stream' },
         body: file
     });
     
@@ -211,14 +209,13 @@ async function uploadToFilebin(file) {
         throw new Error(`Upload failed: ${response.status}`);
     }
     
-    // لینک دانلود
     const downloadUrl = `https://filebin.net/${binId}/${fileName}`;
     console.log('✅ Upload complete:', downloadUrl);
     
     return downloadUrl;
 }
 
-// ===== تابع اصلی دانلود =====
+// ===== تابع اصلی دانلود (۴ روش) =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
@@ -227,67 +224,78 @@ async function downloadFile(blob, fileName) {
     
     console.log('📄 Downloading:', fileName, 'Size:', blob.size);
     
-    // روش ۱: Web Share API (در موبایل)
     const file = new File([blob], fileName, { type: blob.type });
-    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+    
+    // ===== روش ۱: Web Share API (موبایل) =====
+    if (isMobileDevice && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
             await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
+            console.log('✅ Shared via Web Share API');
             return;
         } catch (err) {
-            console.log('Share canceled', err);
+            console.log('Share canceled:', err);
         }
     }
     
-    // روش ۲: در WebView ایتا با SDK + filebin.net
+    // ===== روش ۲: filebin.net + SDK ایتا (موبایل در ایتا) =====
     if (isEitaaApp && window.Eitaa && window.Eitaa.WebApp) {
         const loading = showLoading(t('uploadingFile'));
         
         try {
-            // آپلود به filebin.net
             const downloadUrl = await uploadToFilebin(file);
             hideLoading(loading);
             
-            // استفاده از SDK ایتا برای دانلود
             if (typeof window.Eitaa.WebApp.downloadFile === 'function') {
                 window.Eitaa.WebApp.downloadFile({
                     url: downloadUrl,
                     file_name: fileName
                 });
                 alert(t('downloadReady'));
+                console.log('✅ Downloaded via Eitaa SDK + filebin.net');
                 return;
             }
             
-            // fallback: openLink
             if (typeof window.Eitaa.WebApp.openLink === 'function') {
                 window.Eitaa.WebApp.openLink(downloadUrl, { try_browser: true });
+                console.log('✅ Opened via Eitaa openLink');
                 return;
             }
             
-            // fallback نهایی
             window.open(downloadUrl, '_blank');
             return;
             
         } catch (e) {
             console.log('❌ filebin.net error:', e);
             hideLoading(loading);
-            showOpenBrowserModal();
         }
+    }
+    
+    // ===== روش ۳: دانلود مستقیم (دسکتاپ / مرورگر موبایل) =====
+    if (!isEitaaApp) {
+        console.log('💻 Downloading directly (desktop or mobile browser)');
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
         
+        setTimeout(() => {
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }, 100);
+        
+        // نمایش پیام موفقیت
+        setTimeout(() => {
+            alert('✅ فایل دانلود شد!\n\n📁 نام فایل: ' + fileName);
+        }, 300);
         return;
     }
     
-    // روش ۳: در مرورگر معمولی - دانلود مستقیم
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    
-    setTimeout(() => {
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-    }, 100);
+    // ===== روش ۴: باز کردن در مرورگر (fallback نهایی) =====
+    console.log('⚠️ Falling back to browser');
+    showOpenBrowserModal();
 }
 
 // ===== Modal باز کردن در مرورگر =====
