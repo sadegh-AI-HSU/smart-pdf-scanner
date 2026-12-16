@@ -11,15 +11,10 @@ if (window.Eitaa && window.Eitaa.WebApp) {
     try {
         window.Eitaa.WebApp.ready();
         window.Eitaa.WebApp.expand();
-    } catch (e) {
-        console.log('SDK init error:', e);
-    }
+    } catch (e) {}
     if (isMobileDevice) {
         isEitaaApp = true;
-        console.log('📱 Running in Eitaa mobile app');
     }
-} else {
-    console.log('⚠️ Running outside Eitaa');
 }
 
 // ===== ترجمه‌ها =====
@@ -83,7 +78,9 @@ const translations = {
         sureDelete: 'آیا مطمئن هستید؟',
         processingImage: 'در حال پردازش تصویر...',
         shareToEitaa: '📤 ارسال به ایتا',
-        sdkNotAvailable: '⚠️ اشتراک‌گذاری پشتیبانی نمی‌شود.'
+        openInBrowser: '🌐 باز کردن در مرورگر',
+        uploadingFile: '⏳ در حال آپلود فایل...',
+        downloadReady: '✅ فایل آماده دانلود است!'
     },
     en: {
         subtitle: 'Scan, OCR, Convert to PDF',
@@ -144,7 +141,9 @@ const translations = {
         sureDelete: 'Are you sure?',
         processingImage: 'Processing image...',
         shareToEitaa: '📤 Send to Eitaa',
-        sdkNotAvailable: '⚠️ Sharing not supported.'
+        openInBrowser: '🌐 Open in Browser',
+        uploadingFile: '⏳ Uploading file...',
+        downloadReady: '✅ File ready for download!'
     }
 };
 
@@ -168,31 +167,58 @@ if (versionDisplay) {
     versionDisplay.textContent = `نسخه ${APP_VERSION} | ${APP_BUILD_DATE}`;
 }
 
-// ===== باز کردن در مرورگر =====
-function openInBrowser() {
-    const currentUrl = window.location.href;
-    if (window.Eitaa && window.Eitaa.WebApp && typeof window.Eitaa.WebApp.openLink === 'function') {
-        window.Eitaa.WebApp.openLink(currentUrl, { try_browser: true });
-        alert('✅ برنامک در مرورگر باز شد!');
-    } else {
-        navigator.clipboard.writeText(currentUrl).then(() => {
-            alert('✅ لینک کپی شد!\n\n' + currentUrl + '\n\nلطفاً لینک را در مرورگر Chrome پیست کنید.');
-        });
-    }
+// ===== توابع کمکی =====
+function showLoading(text) {
+    const div = document.createElement('div');
+    div.id = 'downloadLoading';
+    div.style.cssText = `
+        position: fixed; top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        background: linear-gradient(135deg, #0088cc, #006699);
+        color: white; padding: 30px 40px; border-radius: 15px;
+        font-size: 18px; font-weight: bold;
+        font-family: 'Vazirmatn', Tahoma;
+        z-index: 999999; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        text-align: center;
+    `;
+    div.innerHTML = text + '<br><small style="font-size:14px;opacity:0.8;">لطفاً صبر کنید</small>';
+    document.body.appendChild(div);
+    return div;
 }
 
-// نمایش خودکار اعلان در WebView ایتا
-if (isEitaaApp) {
-    const browserNotice = document.getElementById('browserNotice');
-    if (browserNotice) {
-        browserNotice.style.display = 'block';
-    }
+function hideLoading(el) {
+    if (el && el.parentNode) el.parentNode.removeChild(el);
 }
 
-// ===== تابع دانلود =====
-// ===== تابع دانلود نهایی (کار در WebView ایتا) =====
-// ===== تابع دانلود نهایی با SDK ایتا =====
-// ===== تابع دانلود نهایی با tmpfiles.org =====
+// ===== آپلود به filebin.net =====
+async function uploadToFilebin(file) {
+    // ساخت bin ID یکتا
+    const binId = 'pdf_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+    const fileName = file.name || 'document.pdf';
+    
+    console.log('📤 Uploading to filebin.net...', binId);
+    
+    // آپلود فایل
+    const response = await fetch(`https://filebin.net/${binId}/${fileName}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/octet-stream'
+        },
+        body: file
+    });
+    
+    if (!response.ok) {
+        throw new Error(`Upload failed: ${response.status}`);
+    }
+    
+    // لینک دانلود
+    const downloadUrl = `https://filebin.net/${binId}/${fileName}`;
+    console.log('✅ Upload complete:', downloadUrl);
+    
+    return downloadUrl;
+}
+
+// ===== تابع اصلی دانلود =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
@@ -201,73 +227,56 @@ async function downloadFile(blob, fileName) {
     
     console.log('📄 Downloading:', fileName, 'Size:', blob.size);
     
-    // اگر در ایتا هستیم → آپلود + SDK
+    // روش ۱: Web Share API (در موبایل)
+    const file = new File([blob], fileName, { type: blob.type });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+            await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
+            return;
+        } catch (err) {
+            console.log('Share canceled', err);
+        }
+    }
+    
+    // روش ۲: در WebView ایتا با SDK + filebin.net
     if (isEitaaApp && window.Eitaa && window.Eitaa.WebApp) {
-        const loading = showLoading('⏳ در حال آپلود فایل...');
+        const loading = showLoading(t('uploadingFile'));
         
         try {
-            // ساخت FormData
-            const formData = new FormData();
-            formData.append('file', new File([blob], fileName, { type: blob.type }));
-            
-            console.log('📤 Uploading to tmpfiles.org...');
-            
-            // آپلود به tmpfiles.org
-            const response = await fetch('https://tmpfiles.org/api/v1/upload', {
-                method: 'POST',
-                body: formData
-            });
-            
-            const data = await response.json();
+            // آپلود به filebin.net
+            const downloadUrl = await uploadToFilebin(file);
             hideLoading(loading);
             
-            console.log('📦 Response:', data);
-            
-            if (data.status === 'success' && data.data && data.data.url) {
-                // ساخت URL مستقیم دانلود
-                // فرمت: https://tmpfiles.org/dl/FILE_ID/FILE_NAME
-                const fileUrl = data.data.url.replace('tmpfiles.org/', 'tmpfiles.org/dl/');
-                
-                console.log('✅ Download URL:', fileUrl);
-                
-                // بررسی متد موجود در SDK
-                if (typeof window.Eitaa.WebApp.downloadFile === 'function') {
-                    // استفاده از SDK رسمی ایتا
-                    window.Eitaa.WebApp.downloadFile({
-                        url: fileUrl,
-                        file_name: fileName
-                    });
-                    
-                    alert('✅ فایل در حال دانلود است!\n\nلطفاً پوشه Downloads گوشی را بررسی کنید.');
-                    return;
-                }
-                
-                if (typeof window.Eitaa.WebApp.openLink === 'function') {
-                    // fallback: باز کردن لینک
-                    window.Eitaa.WebApp.openLink(fileUrl, { try_browser: true });
-                    alert('✅ لینک دانلود باز شد!');
-                    return;
-                }
-                
-                // fallback نهایی
-                window.open(fileUrl, '_blank');
+            // استفاده از SDK ایتا برای دانلود
+            if (typeof window.Eitaa.WebApp.downloadFile === 'function') {
+                window.Eitaa.WebApp.downloadFile({
+                    url: downloadUrl,
+                    file_name: fileName
+                });
+                alert(t('downloadReady'));
                 return;
             }
             
-            throw new Error(data.message || 'Upload failed');
+            // fallback: openLink
+            if (typeof window.Eitaa.WebApp.openLink === 'function') {
+                window.Eitaa.WebApp.openLink(downloadUrl, { try_browser: true });
+                return;
+            }
+            
+            // fallback نهایی
+            window.open(downloadUrl, '_blank');
+            return;
             
         } catch (e) {
-            console.log('❌ Error:', e);
-            hideLoading(document.getElementById('downloadLoading'));
-            
-            // fallback: نمایش لینک قابل کلیک
-            showDownloadLink(blob, fileName);
+            console.log('❌ filebin.net error:', e);
+            hideLoading(loading);
+            showOpenBrowserModal();
         }
         
         return;
     }
     
-    // در مرورگر معمولی: دانلود مستقیم
+    // روش ۳: در مرورگر معمولی - دانلود مستقیم
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -281,110 +290,90 @@ async function downloadFile(blob, fileName) {
     }, 100);
 }
 
-// ===== توابع کمکی =====
-function showLoading(text) {
-    const div = document.createElement('div');
-    div.id = 'downloadLoading';
-    div.style.cssText = `
-        position: fixed; top: 50%; left: 50%;
-        transform: translate(-50%, -50%);
-        background: linear-gradient(135deg, #0088cc, #006699);
-        color: white; padding: 30px 40px; border-radius: 15px;
-        font-size: 18px; font-weight: bold;
-        font-family: 'Vazirmatn', Tahoma;
-        z-index: 999999; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
-        text-align: center;
+// ===== Modal باز کردن در مرورگر =====
+function showOpenBrowserModal() {
+    const modal = document.createElement('div');
+    modal.style.cssText = `
+        position: fixed; top: 0; left: 0;
+        width: 100%; height: 100%;
+        background: rgba(0, 0, 0, 0.9);
+        display: flex; justify-content: center; align-items: center;
+        z-index: 999999; padding: 20px;
     `;
-    div.innerHTML = text + '<br><small style="font-size:14px;opacity:0.8;">لطفاً صبر کنید</small>';
-    document.body.appendChild(div);
-    return div;
+    
+    modal.innerHTML = `
+        <div style="
+            background: linear-gradient(135deg, #0a1628 0%, #1a2f4e 100%);
+            border-radius: 20px; padding: 40px 30px;
+            max-width: 400px; width: 100%;
+            color: white; text-align: center;
+            font-family: 'Vazirmatn', Tahoma;
+        ">
+            <div style="font-size: 80px; margin-bottom: 20px;">🌐</div>
+            <h2 style="font-size: 24px; margin-bottom: 15px; color: #4A90E2;">
+                ${t('openInBrowser')}
+            </h2>
+            <p style="font-size: 14px; line-height: 1.8; color: #d0e0f0; margin-bottom: 30px;">
+                برای دانلود فایل، لطفاً برنامک را در مرورگر باز کنید.
+            </p>
+            <button id="openBrowserBtn" style="
+                width: 100%; background: linear-gradient(135deg, #4A90E2, #0088cc);
+                color: white; border: none; padding: 16px; border-radius: 12px;
+                font-size: 17px; font-weight: bold; cursor: pointer;
+                font-family: inherit; margin-bottom: 15px;
+            ">
+                🚀 ${t('openInBrowser')}
+            </button>
+            <button id="closeModalBtn" style="
+                width: 100%; background: rgba(255,255,255,0.1);
+                color: white; border: 1px solid rgba(255,255,255,0.2);
+                padding: 12px; border-radius: 10px; font-size: 14px;
+                cursor: pointer; font-family: inherit;
+            ">
+                بستن
+            </button>
+        </div>
+    `;
+    
+    document.body.appendChild(modal);
+    
+    document.getElementById('openBrowserBtn').onclick = () => {
+        const currentUrl = window.location.href;
+        if (window.Eitaa && window.Eitaa.WebApp && typeof window.Eitaa.WebApp.openLink === 'function') {
+            window.Eitaa.WebApp.openLink(currentUrl, { try_browser: true });
+        } else {
+            navigator.clipboard.writeText(currentUrl).then(() => {
+                alert('✅ لینک کپی شد!\n\n' + currentUrl);
+            });
+        }
+        modal.remove();
+    };
+    
+    document.getElementById('closeModalBtn').onclick = () => modal.remove();
 }
 
-function hideLoading(el) {
-    if (el && el.parentNode) el.parentNode.removeChild(el);
+// ===== تابع اشتراک‌گذاری =====
+async function shareFile(blob, fileName) {
+    const file = new File([blob], fileName, { type: blob.type });
+    
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+            await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
+            return;
+        } catch (err) {}
+    }
+    
+    await downloadFile(blob, fileName);
 }
 
-function showDownloadLink(blob, fileName) {
-    const url = URL.createObjectURL(blob);
-    const div = document.createElement('div');
-    div.style.cssText = `
-        position: fixed; top: 50%; left: 50%;
-        transform: translate(-50%, -50%);
-        background: linear-gradient(135deg, #0088cc, #006699);
-        color: white; padding: 30px; border-radius: 15px;
-        font-family: 'Vazirmatn', Tahoma;
-        z-index: 999999; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
-        text-align: center; max-width: 90%;
-    `;
-    div.innerHTML = `
-        <h3 style="margin: 0 0 15px 0; font-size: 18px;">📄 فایل آماده است</h3>
-        <p style="margin: 0 0 20px 0; font-size: 14px; opacity: 0.9;">
-            برای دانلود، روی دکمه زیر کلیک کنید:
-        </p>
-        <a href="${url}" download="${fileName}" 
-           style="display: inline-block; background: #4caf50; color: white; padding: 15px 30px; border-radius: 10px; text-decoration: none; font-weight: bold; font-size: 16px; margin: 5px;">
-            📥 دانلود ${fileName}
-        </a>
-        <br>
-        <button onclick="this.parentElement.remove(); URL.revokeObjectURL('${url}')" 
-                style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 10px 20px; border-radius: 8px; margin-top: 15px; cursor: pointer; font-family: inherit;">
-            ✕ بستن
-        </button>
-    `;
-    document.body.appendChild(div);
-}
-
-// ===== توابع کمکی =====
-function showLoading(text) {
-    const div = document.createElement('div');
-    div.id = 'downloadLoading';
-    div.style.cssText = `
-        position: fixed; top: 50%; left: 50%;
-        transform: translate(-50%, -50%);
-        background: linear-gradient(135deg, #0088cc, #006699);
-        color: white; padding: 30px 40px; border-radius: 15px;
-        font-size: 18px; font-weight: bold;
-        font-family: 'Vazirmatn', Tahoma;
-        z-index: 999999; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
-        text-align: center;
-    `;
-    div.innerHTML = text + '<br><small style="font-size:14px;opacity:0.8;">لطفاً صبر کنید</small>';
-    document.body.appendChild(div);
-    return div;
-}
-
-function hideLoading(el) {
-    if (el && el.parentNode) el.parentNode.removeChild(el);
-}
-
-function showDownloadLink(blob, fileName) {
-    const url = URL.createObjectURL(blob);
-    const div = document.createElement('div');
-    div.style.cssText = `
-        position: fixed; top: 50%; left: 50%;
-        transform: translate(-50%, -50%);
-        background: linear-gradient(135deg, #0088cc, #006699);
-        color: white; padding: 30px; border-radius: 15px;
-        font-family: 'Vazirmatn', Tahoma;
-        z-index: 999999; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
-        text-align: center; max-width: 90%;
-    `;
-    div.innerHTML = `
-        <h3 style="margin: 0 0 15px 0; font-size: 18px;">📄 فایل آماده است</h3>
-        <p style="margin: 0 0 20px 0; font-size: 14px; opacity: 0.9;">
-            برای دانلود، روی دکمه زیر کلیک کنید:
-        </p>
-        <a href="${url}" download="${fileName}" 
-           style="display: inline-block; background: #4caf50; color: white; padding: 15px 30px; border-radius: 10px; text-decoration: none; font-weight: bold; font-size: 16px; margin: 5px;">
-            📥 دانلود ${fileName}
-        </a>
-        <br>
-        <button onclick="this.parentElement.remove(); URL.revokeObjectURL('${url}')" 
-                style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 10px 20px; border-radius: 8px; margin-top: 15px; cursor: pointer; font-family: inherit;">
-            ✕ بستن
-        </button>
-    `;
-    document.body.appendChild(div);
+async function shareText(text) {
+    if (navigator.share) {
+        try {
+            await navigator.share({ title: 'Text', text: text });
+        } catch (err) {}
+    } else {
+        navigator.clipboard.writeText(text).then(() => alert(t('textCopied')));
+    }
 }
 
 // ===== صفحه خوش‌آمدگویی =====
@@ -416,14 +405,6 @@ function showCongratulations() {
         ? '🎉 خوش آمدید!\n\nممنون که اسکنر هوشمند PDF را انتخاب کردید.\n\n✨ از تب‌های پایین استفاده کنید:\n📷 اسکنر | 🎨 قالب‌ها | 🔍 OCR\n🎤 صدا | 📝 متن به PDF\n\nموفق باشید! 🚀'
         : '🎉 Welcome!\n\nThank you for choosing Smart PDF Scanner.\n\n✨ Use the tabs below:\n📷 Scanner | 🎨 Templates | 🔍 OCR\n🎤 Voice | 📝 Text to PDF\n\nGood luck! 🚀';
     alert(message);
-}
-
-function showWelcomeAgain() {
-    if (welcomeOverlay) {
-        welcomeOverlay.classList.remove('hidden');
-        welcomeOverlay.style.opacity = '1';
-        welcomeOverlay.style.animation = 'fadeIn 0.5s ease';
-    }
 }
 
 // ===== متغیرهای اصلی =====
@@ -531,7 +512,7 @@ async function processImageWithOrientation(file) {
                     if (exifData && exifData.Orientation) {
                         orientation = exifData.Orientation;
                     }
-                } catch (err) { console.log('EXIF not available'); }
+                } catch (err) {}
                 
                 const img = new Image();
                 img.onload = () => {
@@ -632,38 +613,6 @@ function removeImage(index) { images.splice(index, 1); updateUI(); }
 clearBtn.addEventListener('click', () => {
     if (confirm(t('sureDelete'))) { images = []; updateUI(); }
 });
-
-// ===== اشتراک‌گذاری =====
-async function shareFile(blob, fileName) {
-    const file = new File([blob], fileName, { type: blob.type });
-    
-    // روش ۱: Web Share API (بهترین روش - کاربر ایتا را انتخاب می‌کند)
-    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-            await navigator.share({
-                files: [file],
-                title: 'Smart PDF Scanner',
-                text: '📄 فایل PDF'
-            });
-            return;
-        } catch (err) {
-            console.log('Share canceled', err);
-        }
-    }
-    
-    // روش ۲: دانلود
-    await downloadFile(blob, fileName);
-}
-
-async function shareText(text) {
-    if (navigator.share) {
-        try {
-            await navigator.share({ title: 'Text', text: text });
-        } catch (err) { console.log('Share canceled', err); }
-    } else {
-        navigator.clipboard.writeText(text).then(() => alert(t('textCopied')));
-    }
-}
 
 // ===== تبدیل به PDF (اسکنر) =====
 convertBtn.addEventListener('click', async () => {
@@ -1106,7 +1055,6 @@ function getFormattedDate(dateStr) {
             
             return `${jy}/${jm}/${jd}`;
         } catch (e) {
-            console.error('Jalaali error:', e);
             return dateStr;
         }
     }
@@ -1193,10 +1141,6 @@ async function generateTemplatePDF() {
         
         confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
         addToHistory(currentTemplate, (blob.size / (1024 * 1024)).toFixed(2), 1);
-        
-        if (confirm(t('pdfSuccess') + '\n\n' + t('shareToEitaa') + '?')) {
-            shareFile(blob, fileName);
-        }
     } catch (error) {
         console.error('Error:', error);
         alert(t('pdfError') + ' ' + error.message);
@@ -1427,7 +1371,6 @@ if (!SpeechRecognition) {
     };
 
     recognition.onerror = (event) => {
-        console.error('Speech recognition error:', event.error);
         let errorMsg = '';
         switch (event.error) {
             case 'no-speech': errorMsg = t('noSpeech'); break;
@@ -1464,7 +1407,7 @@ if (recordBtn) {
         } else {
             finalTranscript = voiceText.textContent.trim();
             recognition.lang = voiceLang.value;
-            try { recognition.start(); } catch (e) { console.error(e); }
+            try { recognition.start(); } catch (e) {}
         }
     });
 }

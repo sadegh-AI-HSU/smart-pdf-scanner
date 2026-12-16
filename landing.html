@@ -1,0 +1,406 @@
+﻿<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>اسکنر هوشمند PDF - تبدیل عکس، متن و صدا به PDF</title>
+    <meta name="description" content="اسکنر هوشمند PDF: تبدیل عکس به PDF، ساخت رزومه، فاکتور، کارت ویزیت، OCR فارسی، تبدیل صدا به متن. رایگان و فارسی!">
+    <meta name="keywords" content="PDF, اسکنر, رزومه, فاکتور, OCR, تبدیل صدا, برنامک ایتا">
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
+    <!-- SDK ایتا -->
+    <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Vazirmatn', Tahoma, Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: white;
+            line-height: 1.8;
+            padding-bottom: 80px;
+        }
+        
+        /* ===== دکمه بازگشت به ایتا (ثابت در بالای صفحه) ===== */
+        .back-to-eitaa-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(135deg, #0088cc, #006699);
+            color: white;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10000;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+        }
+        
+        .back-to-eitaa-bar .brand {
+            font-size: 14px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .back-to-eitaa-btn {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: inherit;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.3s;
+            text-decoration: none;
+        }
+        
+        .back-to-eitaa-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.05);
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 80px 20px 40px 20px;
+        }
+        
+        .hero {
+            text-align: center;
+            padding: 60px 20px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            margin-bottom: 40px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+        
+        .logo {
+            font-size: 80px;
+            margin-bottom: 20px;
+            animation: bounce 2s infinite;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        h1 {
+            font-size: 36px;
+            margin-bottom: 15px;
+            background: linear-gradient(135deg, #fff, #e0e0e0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .subtitle {
+            font-size: 18px;
+            opacity: 0.9;
+            margin-bottom: 30px;
+        }
+        
+        .cta-button {
+            display: inline-block;
+            background: linear-gradient(135deg, #0088cc, #006699);
+            color: white;
+            padding: 18px 40px;
+            border-radius: 50px;
+            text-decoration: none;
+            font-size: 20px;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(0, 136, 204, 0.4);
+            transition: all 0.3s;
+            margin: 10px;
+        }
+        
+        .cta-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(0, 136, 204, 0.6);
+        }
+        
+        .cta-button.secondary {
+            background: linear-gradient(135deg, #e91e63, #c2185b);
+        }
+        
+        .features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+        
+        .feature-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 25px;
+            border-radius: 15px;
+            text-align: center;
+            transition: transform 0.3s;
+        }
+        
+        .feature-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .feature-icon {
+            font-size: 50px;
+            margin-bottom: 15px;
+        }
+        
+        .feature-title {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        
+        .feature-desc {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .info-section {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+        }
+        
+        .info-section h2 {
+            font-size: 24px;
+            margin-bottom: 20px;
+            color: #ffd700;
+        }
+        
+        .info-section ul {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .info-section li {
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .info-section li:last-child {
+            border-bottom: none;
+        }
+        
+        .info-section li::before {
+            content: "✅ ";
+            margin-left: 10px;
+        }
+        
+        .footer {
+            text-align: center;
+            padding: 30px;
+            opacity: 0.8;
+            font-size: 14px;
+        }
+        
+        .version {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 5px 15px;
+            border-radius: 20px;
+            display: inline-block;
+            margin-top: 10px;
+            font-size: 12px;
+        }
+        
+        /* ===== دکمه شناور بازگشت به ایتا (گوشه پایین) ===== */
+        .floating-back-btn {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: linear-gradient(135deg, #0088cc, #006699);
+            color: white;
+            border: none;
+            padding: 15px 25px;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: inherit;
+            box-shadow: 0 4px 20px rgba(0, 136, 204, 0.5);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            z-index: 9999;
+            transition: all 0.3s;
+            text-decoration: none;
+            animation: pulse 2s infinite;
+        }
+        
+        .floating-back-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 25px rgba(0, 136, 204, 0.7);
+        }
+        
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 4px 20px rgba(0, 136, 204, 0.5); }
+            50% { box-shadow: 0 4px 30px rgba(0, 136, 204, 0.8); }
+        }
+        
+        @media (max-width: 600px) {
+            h1 { font-size: 28px; }
+            .logo { font-size: 60px; }
+            .cta-button { padding: 15px 30px; font-size: 18px; }
+            .back-to-eitaa-bar { padding: 10px 15px; }
+            .back-to-eitaa-bar .brand { font-size: 12px; }
+            .back-to-eitaa-btn { padding: 6px 12px; font-size: 12px; }
+            .floating-back-btn { padding: 12px 20px; font-size: 14px; bottom: 15px; left: 15px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- ===== نوار بازگشت به ایتا (بالای صفحه) ===== -->
+    <div class="back-to-eitaa-bar">
+        <div class="brand">
+            📄 اسکنر هوشمند PDF
+        </div>
+        <button class="back-to-eitaa-btn" onclick="backToEitaa()">
+            🔙 بازگشت به ایتا
+        </button>
+    </div>
+
+    <div class="container">
+        <!-- بخش اصلی -->
+        <div class="hero">
+            <div class="logo">📄</div>
+            <h1>اسکنر هوشمند PDF</h1>
+            <p class="subtitle">تبدیل عکس، متن و صدا به PDF حرفه‌ای</p>
+            <a href="index.html" class="cta-button">🚀 باز کردن برنامک</a>
+            <a href="https://eitaa.com" class="cta-button secondary" onclick="backToEitaa(); return false;">📱 بازگشت به ایتا</a>
+        </div>
+
+        <!-- ویژگی‌ها -->
+        <div class="features">
+            <div class="feature-card">
+                <div class="feature-icon">📷</div>
+                <div class="feature-title">اسکنر عکس</div>
+                <div class="feature-desc">تبدیل تصاویر به PDF با کیفیت بالا</div>
+            </div>
+            
+            <div class="feature-card">
+                <div class="feature-icon">🎨</div>
+                <div class="feature-title">۵ قالب آماده</div>
+                <div class="feature-desc">رزومه، فاکتور، کارت ویزیت، گواهی، فرم اداری</div>
+            </div>
+            
+            <div class="feature-card">
+                <div class="feature-icon">🔍</div>
+                <div class="feature-title">OCR فارسی</div>
+                <div class="feature-desc">استخراج متن از تصاویر با دقت بالا</div>
+            </div>
+            
+            <div class="feature-card">
+                <div class="feature-icon">🎤</div>
+                <div class="feature-title">صدا به متن</div>
+                <div class="feature-desc">تبدیل گفتار به نوشتار با یک کلیک</div>
+            </div>
+            
+            <div class="feature-card">
+                <div class="feature-icon">📝</div>
+                <div class="feature-title">متن به PDF</div>
+                <div class="feature-desc">تبدیل متن به PDF با قالب دلخواه</div>
+            </div>
+            
+            <div class="feature-card">
+                <div class="feature-icon">📅</div>
+                <div class="feature-title">تاریخ شمسی</div>
+                <div class="feature-desc">پشتیبانی کامل از تقویم جلالی</div>
+            </div>
+        </div>
+
+        <!-- اطلاعات تکمیلی -->
+        <div class="info-section">
+            <h2>🎯 چرا اسکنر هوشمند PDF؟</h2>
+            <ul>
+                <li>کاملاً رایگان و بدون محدودیت</li>
+                <li>رابط کاربری ساده و فارسی</li>
+                <li>بدون نیاز به نصب برنامه</li>
+                <li>پشتیبانی از حالت تاریک</li>
+                <li>دو زبانه (فارسی و انگلیسی)</li>
+                <li>اشتراک‌گذاری مستقیم در ایتا</li>
+                <li>امن و خصوصی (همه چیز در مرورگر شما)</li>
+            </ul>
+        </div>
+
+        <!-- نحوه استفاده -->
+        <div class="info-section">
+            <h2>📱 نحوه استفاده</h2>
+            <ul>
+                <li>برنامک را در مرورگر یا ایتا باز کنید</li>
+                <li>تب مورد نظر را انتخاب کنید (اسکنر، قالب‌ها، OCR، صدا، متن)</li>
+                <li>فایل خود را آپلود یا متن را وارد کنید</li>
+                <li>تنظیمات را اعمال کنید</li>
+                <li>روی "تبدیل به PDF" کلیک کنید</li>
+                <li>فایل را دانلود یا در ایتا به اشتراک بگذارید</li>
+            </ul>
+        </div>
+
+        <!-- فوتر -->
+        <div class="footer">
+            <p>ساخته شده با ❤️ برای کاربران ایرانی</p>
+            <div class="version">نسخه ۱.۰.۰ | ۱۴۰۳/۰۹/۲۲</div>
+        </div>
+    </div>
+
+    <!-- ===== دکمه شناور بازگشت به ایتا (پایین صفحه) ===== -->
+    <button class="floating-back-btn" onclick="backToEitaa()">
+        🔙 بازگشت به ایتا
+    </button>
+
+    <script>
+        // ===== تابع بازگشت به ایتا =====
+        function backToEitaa() {
+            // روش ۱: استفاده از SDK ایتا (اگر در برنامک باز شده)
+            if (window.Eitaa && window.Eitaa.WebApp) {
+                try {
+                    // بستن برنامک و بازگشت به ایتا
+                    if (typeof window.Eitaa.WebApp.close === 'function') {
+                        window.Eitaa.WebApp.close();
+                        return;
+                    }
+                    
+                    // یا باز کردن لینک ایتا
+                    if (typeof window.Eitaa.WebApp.openEitaaLink === 'function') {
+                        window.Eitaa.WebApp.openEitaaLink('https://eitaa.com');
+                        return;
+                    }
+                } catch (e) {
+                    console.log('SDK error:', e);
+                }
+            }
+            
+            // روش ۲: باز کردن ایتا در مرورگر
+            window.location.href = 'https://eitaa.com';
+        }
+        
+        // ===== بررسی SDK ایتا =====
+        if (window.Eitaa && window.Eitaa.WebApp) {
+            try {
+                window.Eitaa.WebApp.ready();
+                window.Eitaa.WebApp.expand();
+            } catch (e) {
+                console.log('SDK init error:', e);
+            }
+        }
+    </script>
+</body>
+</html>
