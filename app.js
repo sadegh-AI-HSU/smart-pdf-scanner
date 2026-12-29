@@ -190,24 +190,22 @@ function hideLoading(el) {
     if (el && el.parentNode) el.parentNode.removeChild(el);
 }
 
-// ===== آپلود به litterbox.catbox.moe =====
+// ===== آپلود به file.io =====
 async function uploadToFile(file, fileName) {
     // اجبار پسوند .pdf
     if (!fileName.toLowerCase().endsWith('.pdf')) {
         fileName = fileName + '.pdf';
     }
     
-    // ساخت فایل جدید با نام و نوع صحیح
+    // ساخت فایل با Content-Type صحیح
     const pdfFile = new File([file], fileName, { type: 'application/pdf' });
     
     const formData = new FormData();
-    formData.append('reqtype', 'fileupload');
-    formData.append('time', '1h');
-    formData.append('fileToUpload', pdfFile);
+    formData.append('file', pdfFile);
     
-    console.log('📤 Uploading to litterbox.catbox.moe...', fileName);
+    console.log('📤 Uploading to file.io...', fileName, 'Size:', pdfFile.size);
     
-    const response = await fetch('https://litterbox.catbox.moe/resources/internals/api.php', {
+    const response = await fetch('https://file.io/?expires=1d', {
         method: 'POST',
         body: formData
     });
@@ -216,19 +214,19 @@ async function uploadToFile(file, fileName) {
         throw new Error(`Upload failed: ${response.status}`);
     }
     
-    const downloadUrl = (await response.text()).trim();
+    const data = await response.json();
     
-    // بررسی موفقیت
-    if (!downloadUrl.startsWith('http')) {
-        throw new Error('Invalid response from server');
+    if (!data.success || !data.link) {
+        throw new Error('Upload failed: no link returned');
     }
     
+    const downloadUrl = data.link;
     console.log('✅ Upload complete:', downloadUrl);
     
     return downloadUrl;
 }
 
-// ===== تابع بازگشت به ایتا (با SDK، بدون لینک خارجی) =====
+// ===== تابع بازگشت به ایتا =====
 function backToEitaa() {
     if (window.Eitaa && window.Eitaa.WebApp) {
         try {
@@ -281,7 +279,7 @@ async function downloadFile(blob, fileName) {
         }
     }
     
-    // ===== روش ۲: SDK ایتا + litterbox =====
+    // ===== روش ۲: SDK ایتا + file.io =====
     if (isEitaaApp && window.Eitaa && window.Eitaa.WebApp) {
         const loading = showLoading(t('uploadingFile'));
         
@@ -306,7 +304,16 @@ async function downloadFile(blob, fileName) {
         } catch (e) {
             console.log('❌ Upload error:', e);
             hideLoading(loading);
-            alert('❌ خطا در آپلود فایل. لطفاً دوباره تلاش کنید.');
+            
+            // Fallback: تلاش با Web Share API
+            if (navigator.share) {
+                try {
+                    await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
+                    return;
+                } catch (err) {}
+            }
+            
+            alert('❌ خطا در آپلود فایل.\n\nلطفاً از منوی اشتراک‌گذاری استفاده کنید یا دوباره تلاش کنید.');
         }
         
         return;
