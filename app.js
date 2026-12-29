@@ -267,6 +267,40 @@ async function uploadToFile(file) {
 }
 
 // ===== تابع اصلی دانلود =====
+// ===== آپلود به tmpfiles.org با پسوند PDF =====
+async function uploadToFile(file, fileName) {
+    // اجبار پسوند .pdf
+    if (!fileName.toLowerCase().endsWith('.pdf')) {
+        fileName = fileName + '.pdf';
+    }
+    
+    // ساخت فایل جدید با نام صحیح
+    const pdfFile = new File([file], fileName, { type: 'application/pdf' });
+    
+    const formData = new FormData();
+    formData.append('file', pdfFile);
+    
+    console.log('📤 Uploading to tmpfiles.org...', fileName);
+    
+    const response = await fetch('https://tmpfiles.org/api/v1/upload', {
+        method: 'POST',
+        body: formData
+    });
+    
+    const data = await response.json();
+    
+    if (data.status !== 'success') {
+        throw new Error(`Upload failed: ${data.message}`);
+    }
+    
+    // تبدیل به لینک مستقیم دانلود
+    const downloadUrl = data.data.url.replace('tmpfiles.org/', 'tmpfiles.org/dl/');
+    console.log('✅ Upload complete:', downloadUrl);
+    
+    return downloadUrl;
+}
+
+// ===== تابع اصلی دانلود =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
@@ -275,7 +309,7 @@ async function downloadFile(blob, fileName) {
     
     console.log('📄 Downloading:', fileName, 'Size:', blob.size);
     
-    const file = new File([blob], fileName, { type: blob.type });
+    const file = new File([blob], fileName, { type: 'application/pdf' });
     
     // ===== روش ۱: Web Share API (موبایل) =====
     if (navigator.share) {
@@ -298,14 +332,14 @@ async function downloadFile(blob, fileName) {
         const loading = showLoading(t('uploadingFile'));
         
         try {
-            const downloadUrl = await uploadToFile(file);
+            const downloadUrl = await uploadToFile(file, fileName);
             hideLoading(loading);
             
             // استفاده از downloadFile SDK
             if (typeof window.Eitaa.WebApp.downloadFile === 'function') {
                 window.Eitaa.WebApp.downloadFile({
                     url: downloadUrl,
-                    file_name: fileName
+                    file_name: fileName.endsWith('.pdf') ? fileName : fileName + '.pdf'
                 });
                 alert(t('downloadReady'));
                 console.log('✅ Downloaded via Eitaa SDK');
@@ -329,7 +363,7 @@ async function downloadFile(blob, fileName) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = fileName;
+    link.download = fileName.endsWith('.pdf') ? fileName : fileName + '.pdf';
     link.style.display = 'none';
     document.body.appendChild(link);
     link.click();
