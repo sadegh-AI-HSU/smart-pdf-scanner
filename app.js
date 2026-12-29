@@ -190,24 +190,39 @@ function hideLoading(el) {
     if (el && el.parentNode) el.parentNode.removeChild(el);
 }
 
-// ===== آپلود به filebin.net =====
-async function uploadToFilebin(file) {
-    const binId = 'pdf_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-    const fileName = file.name || 'document.pdf';
+// ===== آپلود به litterbox.catbox.moe =====
+async function uploadToFile(file, fileName) {
+    // اجبار پسوند .pdf
+    if (!fileName.toLowerCase().endsWith('.pdf')) {
+        fileName = fileName + '.pdf';
+    }
     
-    console.log('📤 Uploading to filebin.net...', binId);
+    // ساخت فایل جدید با نام و نوع صحیح
+    const pdfFile = new File([file], fileName, { type: 'application/pdf' });
     
-    const response = await fetch(`https://filebin.net/${binId}/${fileName}`, {
+    const formData = new FormData();
+    formData.append('reqtype', 'fileupload');
+    formData.append('time', '1h');
+    formData.append('fileToUpload', pdfFile);
+    
+    console.log('📤 Uploading to litterbox.catbox.moe...', fileName);
+    
+    const response = await fetch('https://litterbox.catbox.moe/resources/internals/api.php', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/octet-stream' },
-        body: file
+        body: formData
     });
     
     if (!response.ok) {
         throw new Error(`Upload failed: ${response.status}`);
     }
     
-    const downloadUrl = `https://filebin.net/${binId}/${fileName}`;
+    const downloadUrl = (await response.text()).trim();
+    
+    // بررسی موفقیت
+    if (!downloadUrl.startsWith('http')) {
+        throw new Error('Invalid response from server');
+    }
+    
     console.log('✅ Upload complete:', downloadUrl);
     
     return downloadUrl;
@@ -225,7 +240,6 @@ function backToEitaa() {
             console.log('SDK close error:', e);
         }
     }
-    // اگر SDK نبود، فقط پیام نمایش بده
     alert('برای بازگشت به ایتا، دکمه Back گوشی خود را فشار دهید.');
 }
 
@@ -238,66 +252,6 @@ if (isEitaaApp) {
     if (floatingBack) floatingBack.classList.add('show');
     
     document.body.classList.add('eitaa-mode');
-}
-
-// ===== تابع اصلی دانلود (چند روش fallback) =====
-// ===== آپلود به tmpfiles.org =====
-async function uploadToFile(file) {
-    const formData = new FormData();
-    formData.append('file', file);
-    
-    console.log('📤 Uploading to tmpfiles.org...');
-    
-    const response = await fetch('https://tmpfiles.org/api/v1/upload', {
-        method: 'POST',
-        body: formData
-    });
-    
-    const data = await response.json();
-    
-    if (data.status !== 'success') {
-        throw new Error(`Upload failed: ${data.message}`);
-    }
-    
-    // تبدیل به لینک مستقیم دانلود
-    const downloadUrl = data.data.url.replace('tmpfiles.org/', 'tmpfiles.org/dl/');
-    console.log('✅ Upload complete:', downloadUrl);
-    
-    return downloadUrl;
-}
-
-// ===== تابع اصلی دانلود =====
-// ===== آپلود به tmpfiles.org با پسوند PDF =====
-async function uploadToFile(file, fileName) {
-    // اجبار پسوند .pdf
-    if (!fileName.toLowerCase().endsWith('.pdf')) {
-        fileName = fileName + '.pdf';
-    }
-    
-    // ساخت فایل جدید با نام صحیح
-    const pdfFile = new File([file], fileName, { type: 'application/pdf' });
-    
-    const formData = new FormData();
-    formData.append('file', pdfFile);
-    
-    console.log('📤 Uploading to tmpfiles.org...', fileName);
-    
-    const response = await fetch('https://tmpfiles.org/api/v1/upload', {
-        method: 'POST',
-        body: formData
-    });
-    
-    const data = await response.json();
-    
-    if (data.status !== 'success') {
-        throw new Error(`Upload failed: ${data.message}`);
-    }
-    
-    // تبدیل به لینک مستقیم دانلود
-    const downloadUrl = data.data.url.replace('tmpfiles.org/', 'tmpfiles.org/dl/');
-    console.log('✅ Upload complete:', downloadUrl);
-    
-    return downloadUrl;
 }
 
 // ===== تابع اصلی دانلود =====
@@ -327,7 +281,7 @@ async function downloadFile(blob, fileName) {
         }
     }
     
-    // ===== روش ۲: SDK ایتا + tmpfiles.org =====
+    // ===== روش ۲: SDK ایتا + litterbox =====
     if (isEitaaApp && window.Eitaa && window.Eitaa.WebApp) {
         const loading = showLoading(t('uploadingFile'));
         
@@ -376,61 +330,6 @@ async function downloadFile(blob, fileName) {
     setTimeout(() => {
         alert('✅ فایل دانلود شد!\n\n📁 نام فایل: ' + fileName);
     }, 300);
-}
-
-// ===== تابع بازگشت به ایتا (با SDK، بدون لینک خارجی) =====
-function backToEitaa() {
-    if (window.Eitaa && window.Eitaa.WebApp) {
-        try {
-            if (typeof window.Eitaa.WebApp.close === 'function') {
-                window.Eitaa.WebApp.close();
-                return;
-            }
-        } catch (e) {
-            console.log('SDK close error:', e);
-        }
-    }
-    // اگر SDK نبود، فقط پیام نمایش بده
-    alert('برای بازگشت به ایتا، دکمه Back گوشی خود را فشار دهید.');
-}
-
-// ===== نمایش لینک دانلود =====
-function showDownloadLink(blob, fileName) {
-    const url = URL.createObjectURL(blob);
-    
-    const div = document.createElement('div');
-    div.style.cssText = `
-        position: fixed; top: 50%; left: 50%;
-        transform: translate(-50%, -50%);
-        background: linear-gradient(135deg, #0088cc, #006699);
-        color: white; padding: 30px; border-radius: 15px;
-        font-family: 'Vazirmatn', Tahoma;
-        z-index: 999999; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
-        text-align: center; max-width: 90%;
-    `;
-    
-    div.innerHTML = `
-        <h3 style="margin: 0 0 15px 0; font-size: 18px;">📄 فایل آماده است</h3>
-        <p style="margin: 0 0 20px 0; font-size: 14px; opacity: 0.9;">
-            برای دانلود، روی دکمه زیر کلیک کنید:
-        </p>
-        <a href="${url}" download="${fileName}" 
-           style="display: inline-block; background: #4caf50; color: white; padding: 15px 30px; border-radius: 10px; text-decoration: none; font-weight: bold; font-size: 16px; margin: 5px;">
-            📥 دانلود ${fileName}
-        </a>
-        <br>
-        <button onclick="navigator.clipboard.writeText('${url}').then(() => alert('✅ لینک کپی شد!'))" 
-                style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 10px 20px; border-radius: 8px; margin-top: 15px; cursor: pointer; font-family: inherit;">
-            📋 کپی لینک
-        </button>
-        <br>
-        <button onclick="this.parentElement.remove(); URL.revokeObjectURL('${url}')" 
-                style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 10px 20px; border-radius: 8px; margin-top: 10px; cursor: pointer; font-family: inherit;">
-            ✕ بستن
-        </button>
-    `;
-    
-    document.body.appendChild(div);
 }
 
 // ===== تابع اشتراک‌گذاری =====
