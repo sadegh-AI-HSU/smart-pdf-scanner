@@ -241,6 +241,32 @@ if (isEitaaApp) {
 }
 
 // ===== تابع اصلی دانلود (چند روش fallback) =====
+// ===== آپلود به tmpfiles.org =====
+async function uploadToFile(file) {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    console.log('📤 Uploading to tmpfiles.org...');
+    
+    const response = await fetch('https://tmpfiles.org/api/v1/upload', {
+        method: 'POST',
+        body: formData
+    });
+    
+    const data = await response.json();
+    
+    if (data.status !== 'success') {
+        throw new Error(`Upload failed: ${data.message}`);
+    }
+    
+    // تبدیل به لینک مستقیم دانلود
+    const downloadUrl = data.data.url.replace('tmpfiles.org/', 'tmpfiles.org/dl/');
+    console.log('✅ Upload complete:', downloadUrl);
+    
+    return downloadUrl;
+}
+
+// ===== تابع اصلی دانلود =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
@@ -267,14 +293,15 @@ async function downloadFile(blob, fileName) {
         }
     }
     
-    // ===== روش ۲: SDK ایتا + filebin.net =====
+    // ===== روش ۲: SDK ایتا + tmpfiles.org =====
     if (isEitaaApp && window.Eitaa && window.Eitaa.WebApp) {
         const loading = showLoading(t('uploadingFile'));
         
         try {
-            const downloadUrl = await uploadToFilebin(file);
+            const downloadUrl = await uploadToFile(file);
             hideLoading(loading);
             
+            // استفاده از downloadFile SDK
             if (typeof window.Eitaa.WebApp.downloadFile === 'function') {
                 window.Eitaa.WebApp.downloadFile({
                     url: downloadUrl,
@@ -285,38 +312,52 @@ async function downloadFile(blob, fileName) {
                 return;
             }
             
-            if (typeof window.Eitaa.WebApp.openLink === 'function') {
-                window.Eitaa.WebApp.openLink(downloadUrl);
-                console.log('✅ Opened via Eitaa openLink');
-                return;
-            }
-            
             alert('✅ فایل آماده است!\n\nلطفاً از منوی اشتراک‌گذاری استفاده کنید.');
             return;
             
         } catch (e) {
-            console.log('❌ filebin.net error:', e);
+            console.log('❌ Upload error:', e);
             hideLoading(loading);
+            alert('❌ خطا در آپلود فایل. لطفاً دوباره تلاش کنید.');
+        }
+        
+        return;
+    }
+    
+    // ===== روش ۳: دانلود مستقیم (مرورگر) =====
+    console.log('💻 Downloading directly');
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    
+    setTimeout(() => {
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    }, 100);
+    
+    setTimeout(() => {
+        alert('✅ فایل دانلود شد!\n\n📁 نام فایل: ' + fileName);
+    }, 300);
+}
+
+// ===== تابع بازگشت به ایتا (با SDK، بدون لینک خارجی) =====
+function backToEitaa() {
+    if (window.Eitaa && window.Eitaa.WebApp) {
+        try {
+            if (typeof window.Eitaa.WebApp.close === 'function') {
+                window.Eitaa.WebApp.close();
+                return;
+            }
+        } catch (e) {
+            console.log('SDK close error:', e);
         }
     }
-    
-    // ===== روش ۳: آپلود + window.open =====
-    try {
-        const loading = showLoading('⏳ در حال آماده‌سازی...');
-        const downloadUrl = await uploadToFilebin(file);
-        hideLoading(loading);
-        
-        window.open(downloadUrl, '_blank');
-        alert('✅ لینک دانلود باز شد!\n\nاگر دانلود شروع نشد، لینک زیر را کپی کنید:\n\n' + downloadUrl);
-        return;
-        
-    } catch (e) {
-        console.log('❌ Upload error:', e);
-        hideLoading(document.getElementById('downloadLoading'));
-    }
-    
-    // ===== روش ۴: نمایش لینک قابل کپی =====
-    showDownloadLink(blob, fileName);
+    // اگر SDK نبود، فقط پیام نمایش بده
+    alert('برای بازگشت به ایتا، دکمه Back گوشی خود را فشار دهید.');
 }
 
 // ===== نمایش لینک دانلود =====
