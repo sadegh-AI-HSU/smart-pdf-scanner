@@ -14,6 +14,7 @@
     <script src="https://cdn.jsdelivr.net/npm/jalaali-js@1.2.6/dist/jalaali.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
 </head>
+
 <body>
     <!-- نوار بازگشت به ایتا (فقط در WebView نمایش داده می‌شود) -->
     <div class="eitaa-back-bar" id="eitaaBackBar">
@@ -416,5 +417,15 @@
     </button>
 
     <script src="app.js"></script>
+    <!-- باکس نمایش لاگ -->
+    <button class="debug-log-btn" onclick="toggleDebugLog()">🐛 لاگ</button>
+    <div class="debug-log-panel" id="debugLogPanel">
+        <div class="debug-log-header">
+            <span>📋 لاگ خطاها</span>
+            <button onclick="clearDebugLog()">پاک کردن</button>
+            <button onclick="toggleDebugLog()">✕</button>
+        </div>
+        <div class="debug-log-content" id="debugLogContent"></div>
+    </div>
 </body>
 </html>

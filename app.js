@@ -1,7 +1,52 @@
 ﻿// ===== اطلاعات نسخه =====
 const APP_VERSION = '1.0.0';
 const APP_BUILD_DATE = '1403/09/22';
+// ===== سیستم لاگ‌گیری =====
+let debugLogs = [];
+let originalConsoleLog = console.log;
+let originalConsoleError = console.error;
 
+function addLog(message, type = 'info') {
+    const time = new Date().toLocaleTimeString();
+    const prefix = type === 'error' ? '❌' : type === 'warn' ? '⚠️' : 'ℹ️';
+    const logEntry = `[${time}] ${prefix} ${message}`;
+    debugLogs.push(logEntry);
+    
+    const logContent = document.getElementById('debugLogContent');
+    if (logContent) {
+        logContent.textContent = debugLogs.join('\n');
+        logContent.scrollTop = logContent.scrollHeight;
+    }
+}
+
+console.log = function(...args) {
+    originalConsoleLog.apply(console, args);
+    addLog(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' '));
+};
+
+console.error = function(...args) {
+    originalConsoleError.apply(console, args);
+    addLog(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' '), 'error');
+};
+
+function toggleDebugLog() {
+    const panel = document.getElementById('debugLogPanel');
+    if (panel) panel.classList.toggle('show');
+}
+
+function clearDebugLog() {
+    debugLogs = [];
+    const logContent = document.getElementById('debugLogContent');
+    if (logContent) logContent.textContent = '';
+}
+
+window.addEventListener('error', (event) => {
+    addLog(`خطای جهانی: ${event.message} در ${event.filename}:${event.lineno}`, 'error');
+});
+
+window.addEventListener('unhandledrejection', (event) => {
+    addLog(`خطای Promise: ${event.reason}`, 'error');
+});
 // ===== بررسی SDK ایتا =====
 const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 let isEitaaApp = false;
