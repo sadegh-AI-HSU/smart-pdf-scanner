@@ -236,39 +236,110 @@ function hideLoading(el) {
 }
 
 // ===== آپلود به file.io =====
+// ===== آپلود با چند سرویس (fallback) =====
 async function uploadToFile(file, fileName) {
     // اجبار پسوند .pdf
     if (!fileName.toLowerCase().endsWith('.pdf')) {
         fileName = fileName + '.pdf';
     }
     
-    // ساخت فایل با Content-Type صحیح
     const pdfFile = new File([file], fileName, { type: 'application/pdf' });
     
-    const formData = new FormData();
-    formData.append('file', pdfFile);
+    const services = [
+        {
+            name: 'catbox.moe',
+            url: 'https://catbox.moe/user/api.php',
+            method: async (f) => {
+                const fd = new FormData();
+                fd.append('reqtype', 'fileupload');
+                fd.append('fileToUpload', f);
+                
+                addLog(`📤 Uploading to catbox.moe...`, 'info');
+                const r = await fetch('https://catbox.moe/user/api.php', {
+                    method: 'POST',
+                    body: fd
+                });
+                
+                addLog(`📥 catbox response status: ${r.status}`, 'info');
+                
+                if (!r.ok) throw new Error(`catbox HTTP ${r.status}`);
+                
+                const text = await r.text();
+                addLog(`📄 catbox response: ${text}`, 'info');
+                
+                if (!text.startsWith('http')) {
+                    throw new Error('catbox returned invalid URL');
+                }
+                return text.trim();
+            }
+        },
+        {
+            name: 'tmpfiles.org',
+            url: 'https://tmpfiles.org/api/v1/upload',
+            method: async (f) => {
+                const fd = new FormData();
+                fd.append('file', f);
+                
+                addLog(`📤 Uploading to tmpfiles.org...`, 'info');
+                const r = await fetch('https://tmpfiles.org/api/v1/upload', {
+                    method: 'POST',
+                    body: fd
+                });
+                
+                addLog(`📥 tmpfiles response status: ${r.status}`, 'info');
+                
+                if (!r.ok) throw new Error(`tmpfiles HTTP ${r.status}`);
+                
+                const data = await r.json();
+                addLog(`📄 tmpfiles response: ${JSON.stringify(data)}`, 'info');
+                
+                if (data.status !== 'success' || !data.data?.url) {
+                    throw new Error('tmpfiles failed: ' + (data.message || 'no url'));
+                }
+                
+                return data.data.url.replace('tmpfiles.org/', 'tmpfiles.org/dl/');
+            }
+        },
+        {
+            name: 'file.io',
+            url: 'https://file.io/?expires=1d',
+            method: async (f) => {
+                const fd = new FormData();
+                fd.append('file', f);
+                
+                addLog(`📤 Uploading to file.io...`, 'info');
+                const r = await fetch('https://file.io/?expires=1d', {
+                    method: 'POST',
+                    body: fd
+                });
+                
+                addLog(`📥 file.io response status: ${r.status}`, 'info');
+                
+                if (!r.ok) throw new Error(`file.io HTTP ${r.status}`);
+                
+                const data = await r.json();
+                addLog(`📄 file.io response: ${JSON.stringify(data)}`, 'info');
+                
+                if (!data.success || !data.link) {
+                    throw new Error('file.io failed');
+                }
+                return data.link;
+            }
+        }
+    ];
     
-    console.log('📤 Uploading to file.io...', fileName, 'Size:', pdfFile.size);
-    
-    const response = await fetch('https://file.io/?expires=1d', {
-        method: 'POST',
-        body: formData
-    });
-    
-    if (!response.ok) {
-        throw new Error(`Upload failed: ${response.status}`);
+    // امتحان هر سرویس به ترتیب
+    for (const service of services) {
+        try {
+            const url = await service.method(pdfFile);
+            addLog(`✅ Upload successful via ${service.name}: ${url}`, 'info');
+            return { url, service: service.name };
+        } catch (err) {
+            addLog(`❌ ${service.name} failed: ${err.message}`, 'error');
+        }
     }
     
-    const data = await response.json();
-    
-    if (!data.success || !data.link) {
-        throw new Error('Upload failed: no link returned');
-    }
-    
-    const downloadUrl = data.link;
-    console.log('✅ Upload complete:', downloadUrl);
-    
-    return downloadUrl;
+    throw new Error('All upload services failed');
 }
 
 // ===== تابع بازگشت به ایتا =====
@@ -298,74 +369,77 @@ if (isEitaaApp) {
 }
 
 // ===== تابع اصلی دانلود =====
+// ===== تابع اصلی دانلود =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
         return;
     }
     
-    console.log('📄 Downloading:', fileName, 'Size:', blob.size);
+    addLog(`📄 Download requested: ${fileName}, Size: ${blob.size} bytes`, 'info');
     
     const file = new File([blob], fileName, { type: 'application/pdf' });
     
-    // ===== روش ۱: Web Share API (موبایل) =====
-    if (navigator.share) {
+    // ===== روش ۱: Web Share API =====
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
-                console.log('✅ Shared via Web Share API');
-                return;
-            }
-            await navigator.share({ title: 'Smart PDF Scanner', text: '📄 فایل PDF آماده است' });
-            console.log('✅ Shared text via Web Share API');
+            addLog('🔄 Trying Web Share API...', 'info');
+            await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
+            addLog('✅ Shared via Web Share API', 'info');
             return;
         } catch (err) {
-            console.log('Share canceled:', err);
+            if (err.name !== 'AbortError') {
+                addLog(`⚠️ Web Share failed: ${err.message}`, 'warn');
+            }
         }
+    } else {
+        addLog('⚠️ Web Share not available', 'warn');
     }
     
-    // ===== روش ۲: SDK ایتا + file.io =====
+    // ===== روش ۲: آپلود + SDK ایتا =====
     if (isEitaaApp && window.Eitaa && window.Eitaa.WebApp) {
         const loading = showLoading(t('uploadingFile'));
         
         try {
-            const downloadUrl = await uploadToFile(file, fileName);
+            const result = await uploadToFile(file, fileName);
             hideLoading(loading);
             
-            // استفاده از downloadFile SDK
+            addLog(`📦 Got download URL: ${result.url}`, 'info');
+            
             if (typeof window.Eitaa.WebApp.downloadFile === 'function') {
+                addLog('🚀 Calling Eitaa.WebApp.downloadFile...', 'info');
                 window.Eitaa.WebApp.downloadFile({
-                    url: downloadUrl,
+                    url: result.url,
                     file_name: fileName.endsWith('.pdf') ? fileName : fileName + '.pdf'
                 });
                 alert(t('downloadReady'));
-                console.log('✅ Downloaded via Eitaa SDK');
+                addLog('✅ SDK downloadFile called successfully', 'info');
+                return;
+            } else {
+                addLog('❌ Eitaa.WebApp.downloadFile is not a function', 'error');
+            }
+            
+            if (typeof window.Eitaa.WebApp.openLink === 'function') {
+                addLog('🔗 Falling back to openLink...', 'info');
+                window.Eitaa.WebApp.openLink(result.url);
                 return;
             }
             
-            alert('✅ فایل آماده است!\n\nلطفاً از منوی اشتراک‌گذاری استفاده کنید.');
+            alert('✅ فایل آماده است!\n\nاز منوی اشتراک‌گذاری استفاده کنید.');
             return;
             
         } catch (e) {
-            console.log('❌ Upload error:', e);
             hideLoading(loading);
+            addLog(`❌ All upload methods failed: ${e.message}`, 'error');
             
-            // Fallback: تلاش با Web Share API
-            if (navigator.share) {
-                try {
-                    await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
-                    return;
-                } catch (err) {}
-            }
-            
-            alert('❌ خطا در آپلود فایل.\n\nلطفاً از منوی اشتراک‌گذاری استفاده کنید یا دوباره تلاش کنید.');
+            alert('❌ خطا در آپلود فایل.\n\nلطفاً از منوی اشتراک‌گذاری گوشی استفاده کنید.');
         }
         
         return;
     }
     
     // ===== روش ۳: دانلود مستقیم (مرورگر) =====
-    console.log('💻 Downloading directly');
+    addLog('💻 Downloading directly via Blob URL', 'info');
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
