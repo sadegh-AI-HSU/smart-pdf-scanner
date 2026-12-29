@@ -78,7 +78,6 @@ const translations = {
         sureDelete: 'آیا مطمئن هستید؟',
         processingImage: 'در حال پردازش تصویر...',
         shareToEitaa: '📤 ارسال به ایتا',
-        openInBrowser: '🌐 باز کردن در مرورگر',
         uploadingFile: '⏳ در حال آپلود فایل...',
         downloadReady: '✅ فایل آماده دانلود است!',
         uploadFailed: '❌ خطا در آپلود'
@@ -142,7 +141,6 @@ const translations = {
         sureDelete: 'Are you sure?',
         processingImage: 'Processing image...',
         shareToEitaa: '📤 Send to Eitaa',
-        openInBrowser: '🌐 Open in Browser',
         uploadingFile: '⏳ Uploading file...',
         downloadReady: '✅ File ready for download!',
         uploadFailed: '❌ Upload failed'
@@ -215,7 +213,7 @@ async function uploadToFilebin(file) {
     return downloadUrl;
 }
 
-// ===== تابع بازگشت به ایتا =====
+// ===== تابع بازگشت به ایتا (با SDK، بدون لینک خارجی) =====
 function backToEitaa() {
     if (window.Eitaa && window.Eitaa.WebApp) {
         try {
@@ -223,18 +221,15 @@ function backToEitaa() {
                 window.Eitaa.WebApp.close();
                 return;
             }
-            if (typeof window.Eitaa.WebApp.openEitaaLink === 'function') {
-                window.Eitaa.WebApp.openEitaaLink('https://eitaa.com');
-                return;
-            }
         } catch (e) {
-            console.log('SDK back error:', e);
+            console.log('SDK close error:', e);
         }
     }
-    window.location.href = 'https://eitaa.com';
+    // اگر SDK نبود، فقط پیام نمایش بده
+    alert('برای بازگشت به ایتا، دکمه Back گوشی خود را فشار دهید.');
 }
 
-// ===== نمایش دکمه بازگشت در ایتا =====
+// ===== نمایش دکمه بازگشت فقط در WebView ایتا =====
 if (isEitaaApp) {
     const backBar = document.getElementById('eitaaBackBar');
     const floatingBack = document.getElementById('eitaaFloatingBack');
@@ -245,7 +240,7 @@ if (isEitaaApp) {
     document.body.classList.add('eitaa-mode');
 }
 
-// ===== تابع اصلی دانلود (۴ روش) =====
+// ===== تابع اصلی دانلود (چند روش fallback) =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
@@ -257,17 +252,22 @@ async function downloadFile(blob, fileName) {
     const file = new File([blob], fileName, { type: blob.type });
     
     // ===== روش ۱: Web Share API (موبایل) =====
-    if (isMobileDevice && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+    if (navigator.share) {
         try {
-            await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
-            console.log('✅ Shared via Web Share API');
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
+                console.log('✅ Shared via Web Share API');
+                return;
+            }
+            await navigator.share({ title: 'Smart PDF Scanner', text: '📄 فایل PDF آماده است' });
+            console.log('✅ Shared text via Web Share API');
             return;
         } catch (err) {
             console.log('Share canceled:', err);
         }
     }
     
-    // ===== روش ۲: filebin.net + SDK ایتا (موبایل در ایتا) =====
+    // ===== روش ۲: SDK ایتا + filebin.net =====
     if (isEitaaApp && window.Eitaa && window.Eitaa.WebApp) {
         const loading = showLoading(t('uploadingFile'));
         
@@ -281,17 +281,17 @@ async function downloadFile(blob, fileName) {
                     file_name: fileName
                 });
                 alert(t('downloadReady'));
-                console.log('✅ Downloaded via Eitaa SDK + filebin.net');
+                console.log('✅ Downloaded via Eitaa SDK');
                 return;
             }
             
             if (typeof window.Eitaa.WebApp.openLink === 'function') {
-                window.Eitaa.WebApp.openLink(downloadUrl, { try_browser: true });
+                window.Eitaa.WebApp.openLink(downloadUrl);
                 console.log('✅ Opened via Eitaa openLink');
                 return;
             }
             
-            window.open(downloadUrl, '_blank');
+            alert('✅ فایل آماده است!\n\nلطفاً از منوی اشتراک‌گذاری استفاده کنید.');
             return;
             
         } catch (e) {
@@ -300,93 +300,62 @@ async function downloadFile(blob, fileName) {
         }
     }
     
-    // ===== روش ۳: دانلود مستقیم (دسکتاپ / مرورگر موبایل) =====
-    if (!isEitaaApp) {
-        console.log('💻 Downloading directly (desktop or mobile browser)');
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = fileName;
-        link.style.display = 'none';
-        document.body.appendChild(link);
-        link.click();
+    // ===== روش ۳: آپلود + window.open =====
+    try {
+        const loading = showLoading('⏳ در حال آماده‌سازی...');
+        const downloadUrl = await uploadToFilebin(file);
+        hideLoading(loading);
         
-        setTimeout(() => {
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-        }, 100);
-        
-        setTimeout(() => {
-            alert('✅ فایل دانلود شد!\n\n📁 نام فایل: ' + fileName);
-        }, 300);
+        window.open(downloadUrl, '_blank');
+        alert('✅ لینک دانلود باز شد!\n\nاگر دانلود شروع نشد، لینک زیر را کپی کنید:\n\n' + downloadUrl);
         return;
+        
+    } catch (e) {
+        console.log('❌ Upload error:', e);
+        hideLoading(document.getElementById('downloadLoading'));
     }
     
-    // ===== روش ۴: باز کردن در مرورگر (fallback نهایی) =====
-    console.log('⚠️ Falling back to browser');
-    showOpenBrowserModal();
+    // ===== روش ۴: نمایش لینک قابل کپی =====
+    showDownloadLink(blob, fileName);
 }
 
-// ===== Modal باز کردن در مرورگر =====
-function showOpenBrowserModal() {
-    const modal = document.createElement('div');
-    modal.style.cssText = `
-        position: fixed; top: 0; left: 0;
-        width: 100%; height: 100%;
-        background: rgba(0, 0, 0, 0.9);
-        display: flex; justify-content: center; align-items: center;
-        z-index: 999999; padding: 20px;
+// ===== نمایش لینک دانلود =====
+function showDownloadLink(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    
+    const div = document.createElement('div');
+    div.style.cssText = `
+        position: fixed; top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        background: linear-gradient(135deg, #0088cc, #006699);
+        color: white; padding: 30px; border-radius: 15px;
+        font-family: 'Vazirmatn', Tahoma;
+        z-index: 999999; box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        text-align: center; max-width: 90%;
     `;
     
-    modal.innerHTML = `
-        <div style="
-            background: linear-gradient(135deg, #0a1628 0%, #1a2f4e 100%);
-            border-radius: 20px; padding: 40px 30px;
-            max-width: 400px; width: 100%;
-            color: white; text-align: center;
-            font-family: 'Vazirmatn', Tahoma;
-        ">
-            <div style="font-size: 80px; margin-bottom: 20px;">🌐</div>
-            <h2 style="font-size: 24px; margin-bottom: 15px; color: #4A90E2;">
-                ${t('openInBrowser')}
-            </h2>
-            <p style="font-size: 14px; line-height: 1.8; color: #d0e0f0; margin-bottom: 30px;">
-                برای دانلود فایل، لطفاً برنامک را در مرورگر باز کنید.
-            </p>
-            <button id="openBrowserBtn" style="
-                width: 100%; background: linear-gradient(135deg, #4A90E2, #0088cc);
-                color: white; border: none; padding: 16px; border-radius: 12px;
-                font-size: 17px; font-weight: bold; cursor: pointer;
-                font-family: inherit; margin-bottom: 15px;
-            ">
-                🚀 ${t('openInBrowser')}
-            </button>
-            <button id="closeModalBtn" style="
-                width: 100%; background: rgba(255,255,255,0.1);
-                color: white; border: 1px solid rgba(255,255,255,0.2);
-                padding: 12px; border-radius: 10px; font-size: 14px;
-                cursor: pointer; font-family: inherit;
-            ">
-                بستن
-            </button>
-        </div>
+    div.innerHTML = `
+        <h3 style="margin: 0 0 15px 0; font-size: 18px;">📄 فایل آماده است</h3>
+        <p style="margin: 0 0 20px 0; font-size: 14px; opacity: 0.9;">
+            برای دانلود، روی دکمه زیر کلیک کنید:
+        </p>
+        <a href="${url}" download="${fileName}" 
+           style="display: inline-block; background: #4caf50; color: white; padding: 15px 30px; border-radius: 10px; text-decoration: none; font-weight: bold; font-size: 16px; margin: 5px;">
+            📥 دانلود ${fileName}
+        </a>
+        <br>
+        <button onclick="navigator.clipboard.writeText('${url}').then(() => alert('✅ لینک کپی شد!'))" 
+                style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 10px 20px; border-radius: 8px; margin-top: 15px; cursor: pointer; font-family: inherit;">
+            📋 کپی لینک
+        </button>
+        <br>
+        <button onclick="this.parentElement.remove(); URL.revokeObjectURL('${url}')" 
+                style="background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 10px 20px; border-radius: 8px; margin-top: 10px; cursor: pointer; font-family: inherit;">
+            ✕ بستن
+        </button>
     `;
     
-    document.body.appendChild(modal);
-    
-    document.getElementById('openBrowserBtn').onclick = () => {
-        const currentUrl = window.location.href;
-        if (window.Eitaa && window.Eitaa.WebApp && typeof window.Eitaa.WebApp.openLink === 'function') {
-            window.Eitaa.WebApp.openLink(currentUrl, { try_browser: true });
-        } else {
-            navigator.clipboard.writeText(currentUrl).then(() => {
-                alert('✅ لینک کپی شد!\n\n' + currentUrl);
-            });
-        }
-        modal.remove();
-    };
-    
-    document.getElementById('closeModalBtn').onclick = () => modal.remove();
+    document.body.appendChild(div);
 }
 
 // ===== تابع اشتراک‌گذاری =====
@@ -1204,157 +1173,122 @@ function getTemplateHTML(templateName, data, lang, primaryColor) {
     
     switch (templateName) {
         case 'resume':
-            return `
-                <div style="direction: ${dir}; font-family: ${fontFamily}; padding: 40px; ${bgStyle} min-height: 1100px; box-sizing: border-box;">
-                    <div style="background-color: ${primaryColor}; color: white; padding: 30px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
-                        <div style="flex: 1;">
-                            <h1 style="font-size: 32px; margin: 0 0 10px 0;">${data.fullName}</h1>
-                            <h2 style="font-size: 20px; margin: 0; opacity: 0.95;">${data.jobTitle}</h2>
-                        </div>
-                        ${photoHTML}
-                    </div>
-                    <div style="margin-bottom: 25px; ${cardStyle}">
-                        <h3 style="color: ${primaryColor}; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px; margin-top: 0;">${isFa ? 'اطلاعات تماس' : 'Contact Info'}</h3>
-                        <p style="margin: 8px 0; ${textDark}">📧 ${data.email}</p>
-                        <p style="margin: 8px 0; ${textDark}">📱 ${data.phone}</p>
-                        ${data.address ? `<p style="margin: 8px 0; ${textDark}">📍 ${data.address}</p>` : ''}
-                    </div>
-                    ${data.summary ? `<div style="margin-bottom: 25px; ${cardStyle}"><h3 style="color: ${primaryColor}; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px; margin-top: 0;">${isFa ? 'درباره من' : 'About Me'}</h3><p style="line-height: 1.8; ${textDark}">${data.summary.replace(/\n/g, '<br>')}</p></div>` : ''}
-                    ${data.experience ? `<div style="margin-bottom: 25px; ${cardStyle}"><h3 style="color: ${primaryColor}; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px; margin-top: 0;">${isFa ? 'سوابق شغلی' : 'Experience'}</h3><p style="line-height: 1.8; ${textDark}">${data.experience.replace(/\n/g, '<br>')}</p></div>` : ''}
-                    ${data.education ? `<div style="margin-bottom: 25px; ${cardStyle}"><h3 style="color: ${primaryColor}; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px; margin-top: 0;">${isFa ? 'تحصیلات' : 'Education'}</h3><p style="line-height: 1.8; ${textDark}">${data.education.replace(/\n/g, '<br>')}</p></div>` : ''}
-                    ${data.skills ? `<div style="margin-bottom: 25px; ${cardStyle}"><h3 style="color: ${primaryColor}; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px; margin-top: 0;">${isFa ? 'مهارت‌ها' : 'Skills'}</h3><p style="line-height: 1.8; ${textDark}">${data.skills.replace(/\n/g, '<br>')}</p></div>` : ''}
+            return `<div style="direction: ${dir}; font-family: ${fontFamily}; padding: 40px; ${bgStyle} min-height: 1100px; box-sizing: border-box;">
+                <div style="background-color: ${primaryColor}; color: white; padding: 30px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+                    <div style="flex: 1;"><h1 style="font-size: 32px; margin: 0 0 10px 0;">${data.fullName}</h1>
+                    <h2 style="font-size: 20px; margin: 0; opacity: 0.95;">${data.jobTitle}</h2></div>${photoHTML}
                 </div>
-            `;
+                <div style="margin-bottom: 25px; ${cardStyle}"><h3 style="color: ${primaryColor}; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px; margin-top: 0;">${isFa ? 'اطلاعات تماس' : 'Contact Info'}</h3>
+                <p style="margin: 8px 0; ${textDark}">📧 ${data.email}</p><p style="margin: 8px 0; ${textDark}">📱 ${data.phone}</p>
+                ${data.address ? `<p style="margin: 8px 0; ${textDark}">📍 ${data.address}</p>` : ''}</div>
+                ${data.summary ? `<div style="margin-bottom: 25px; ${cardStyle}"><h3 style="color: ${primaryColor}; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px; margin-top: 0;">${isFa ? 'درباره من' : 'About Me'}</h3><p style="line-height: 1.8; ${textDark}">${data.summary.replace(/\n/g, '<br>')}</p></div>` : ''}
+                ${data.experience ? `<div style="margin-bottom: 25px; ${cardStyle}"><h3 style="color: ${primaryColor}; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px; margin-top: 0;">${isFa ? 'سوابق شغلی' : 'Experience'}</h3><p style="line-height: 1.8; ${textDark}">${data.experience.replace(/\n/g, '<br>')}</p></div>` : ''}
+                ${data.education ? `<div style="margin-bottom: 25px; ${cardStyle}"><h3 style="color: ${primaryColor}; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px; margin-top: 0;">${isFa ? 'تحصیلات' : 'Education'}</h3><p style="line-height: 1.8; ${textDark}">${data.education.replace(/\n/g, '<br>')}</p></div>` : ''}
+                ${data.skills ? `<div style="margin-bottom: 25px; ${cardStyle}"><h3 style="color: ${primaryColor}; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px; margin-top: 0;">${isFa ? 'مهارت‌ها' : 'Skills'}</h3><p style="line-height: 1.8; ${textDark}">${data.skills.replace(/\n/g, '<br>')}</p></div>` : ''}
+            </div>`;
             
         case 'invoice':
             const total = data.items.reduce((sum, item) => sum + (item.qty * item.price), 0);
-            return `
-                <div style="direction: ${dir}; font-family: ${fontFamily}; padding: 40px; ${bgStyle} min-height: 1100px; box-sizing: border-box;">
-                    <div style="background-color: ${primaryColor}; color: white; padding: 30px; border-radius: 10px; text-align: center; margin-bottom: 30px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
-                        <h1 style="font-size: 36px; margin: 0;">${isFa ? 'فاکتور فروش' : 'INVOICE'}</h1>
-                        <p style="font-size: 18px; margin: 10px 0 0 0;">${isFa ? 'شماره' : 'No'}: ${data.invoiceNumber}</p>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 30px; gap: 20px;">
-                        <div style="flex: 1; ${cardStyle}">
-                            <h3 style="color: ${primaryColor}; margin-top: 0;">${isFa ? 'فروشنده' : 'Seller'}</h3>
-                            <p style="margin: 5px 0; ${textDark}"><strong>${data.sellerName}</strong></p>
-                            ${data.sellerPhone ? `<p style="margin: 5px 0; ${textDark}">📱 ${data.sellerPhone}</p>` : ''}
-                        </div>
-                        <div style="flex: 1; ${cardStyle}">
-                            <h3 style="color: ${primaryColor}; margin-top: 0;">${isFa ? 'خریدار' : 'Buyer'}</h3>
-                            <p style="margin: 5px 0; ${textDark}"><strong>${data.buyerName}</strong></p>
-                            ${data.buyerPhone ? `<p style="margin: 5px 0; ${textDark}">📱 ${data.buyerPhone}</p>` : ''}
-                        </div>
-                    </div>
-                    <p style="font-size: 16px; margin-bottom: 20px; ${textDark}"><strong>${isFa ? 'تاریخ' : 'Date'}:</strong> ${data.date}</p>
-                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px; background: rgba(255,255,255,0.95); border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-                        <thead>
-                            <tr style="background-color: ${primaryColor}; color: white;">
-                                <th style="padding: 15px; text-align: ${isFa ? 'right' : 'left'};">${isFa ? 'شرح کالا/خدمت' : 'Item'}</th>
-                                <th style="padding: 15px; text-align: center;">${isFa ? 'تعداد' : 'Qty'}</th>
-                                <th style="padding: 15px; text-align: ${isFa ? 'left' : 'right'};">${isFa ? 'قیمت واحد' : 'Price'}</th>
-                                <th style="padding: 15px; text-align: ${isFa ? 'left' : 'right'};">${isFa ? 'جمع' : 'Total'}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${data.items.map((item, i) => {
-                                const itemTotal = item.qty * item.price;
-                                const bg = i % 2 === 0 ? '#f9f9f9' : '#ffffff';
-                                return `
-                                    <tr style="background-color: ${bg};">
-                                        <td style="padding: 12px; border-bottom: 1px solid #ddd; ${textDark}">${item.name}</td>
-                                        <td style="padding: 12px; border-bottom: 1px solid #ddd; text-align: center; ${textDark}">${item.qty}</td>
-                                        <td style="padding: 12px; border-bottom: 1px solid #ddd; text-align: ${isFa ? 'left' : 'right'}; ${textDark}">${item.price.toLocaleString()}</td>
-                                        <td style="padding: 12px; border-bottom: 1px solid #ddd; text-align: ${isFa ? 'left' : 'right'}; ${textDark}">${itemTotal.toLocaleString()}</td>
-                                    </tr>
-                                `;
-                            }).join('')}
-                        </tbody>
-                    </table>
-                    <div style="background-color: ${primaryColor}; color: white; padding: 20px; border-radius: 10px; text-align: ${isFa ? 'left' : 'right'}; font-size: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
-                        <strong>${isFa ? 'جمع کل:' : 'Total:'} ${total.toLocaleString()} ${isFa ? 'تومان' : 'Toman'}</strong>
-                    </div>
+            return `<div style="direction: ${dir}; font-family: ${fontFamily}; padding: 40px; ${bgStyle} min-height: 1100px; box-sizing: border-box;">
+                <div style="background-color: ${primaryColor}; color: white; padding: 30px; border-radius: 10px; text-align: center; margin-bottom: 30px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+                    <h1 style="font-size: 36px; margin: 0;">${isFa ? 'فاکتور فروش' : 'INVOICE'}</h1>
+                    <p style="font-size: 18px; margin: 10px 0 0 0;">${isFa ? 'شماره' : 'No'}: ${data.invoiceNumber}</p>
                 </div>
-            `;
+                <div style="display: flex; justify-content: space-between; margin-bottom: 30px; gap: 20px;">
+                    <div style="flex: 1; ${cardStyle}"><h3 style="color: ${primaryColor}; margin-top: 0;">${isFa ? 'فروشنده' : 'Seller'}</h3>
+                    <p style="margin: 5px 0; ${textDark}"><strong>${data.sellerName}</strong></p>
+                    ${data.sellerPhone ? `<p style="margin: 5px 0; ${textDark}">📱 ${data.sellerPhone}</p>` : ''}</div>
+                    <div style="flex: 1; ${cardStyle}"><h3 style="color: ${primaryColor}; margin-top: 0;">${isFa ? 'خریدار' : 'Buyer'}</h3>
+                    <p style="margin: 5px 0; ${textDark}"><strong>${data.buyerName}</strong></p>
+                    ${data.buyerPhone ? `<p style="margin: 5px 0; ${textDark}">📱 ${data.buyerPhone}</p>` : ''}</div>
+                </div>
+                <p style="font-size: 16px; margin-bottom: 20px; ${textDark}"><strong>${isFa ? 'تاریخ' : 'Date'}:</strong> ${data.date}</p>
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px; background: rgba(255,255,255,0.95); border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                    <thead><tr style="background-color: ${primaryColor}; color: white;">
+                        <th style="padding: 15px; text-align: ${isFa ? 'right' : 'left'};">${isFa ? 'شرح' : 'Item'}</th>
+                        <th style="padding: 15px; text-align: center;">${isFa ? 'تعداد' : 'Qty'}</th>
+                        <th style="padding: 15px; text-align: ${isFa ? 'left' : 'right'};">${isFa ? 'قیمت' : 'Price'}</th>
+                        <th style="padding: 15px; text-align: ${isFa ? 'left' : 'right'};">${isFa ? 'جمع' : 'Total'}</th>
+                    </tr></thead><tbody>
+                    ${data.items.map((item, i) => {
+                        const itemTotal = item.qty * item.price;
+                        const bg = i % 2 === 0 ? '#f9f9f9' : '#ffffff';
+                        return `<tr style="background-color: ${bg};">
+                            <td style="padding: 12px; border-bottom: 1px solid #ddd; ${textDark}">${item.name}</td>
+                            <td style="padding: 12px; border-bottom: 1px solid #ddd; text-align: center; ${textDark}">${item.qty}</td>
+                            <td style="padding: 12px; border-bottom: 1px solid #ddd; text-align: ${isFa ? 'left' : 'right'}; ${textDark}">${item.price.toLocaleString()}</td>
+                            <td style="padding: 12px; border-bottom: 1px solid #ddd; text-align: ${isFa ? 'left' : 'right'}; ${textDark}">${itemTotal.toLocaleString()}</td>
+                        </tr>`;
+                    }).join('')}
+                    </tbody></table>
+                <div style="background-color: ${primaryColor}; color: white; padding: 20px; border-radius: 10px; text-align: ${isFa ? 'left' : 'right'}; font-size: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+                    <strong>${isFa ? 'جمع کل:' : 'Total:'} ${total.toLocaleString()} ${isFa ? 'تومان' : 'Toman'}</strong>
+                </div></div>`;
             
         case 'card':
-            return `
-                <div style="direction: ${dir}; font-family: ${fontFamily}; width: 340px; height: 190px; ${bgStyle} border-radius: 15px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; color: white; box-shadow: 0 4px 15px rgba(0,0,0,0.2); box-sizing: border-box;">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                        <div>
-                            <h2 style="font-size: 24px; margin: 0 0 5px 0; text-shadow: 0 2px 4px rgba(0,0,0,0.3);">${data.name}</h2>
-                            <p style="font-size: 14px; margin: 0; opacity: 0.95;">${data.title}</p>
-                            ${data.company ? `<p style="font-size: 12px; margin: 5px 0 0 0; opacity: 0.85;">${data.company}</p>` : ''}
-                        </div>
-                        ${photoHTML}
-                    </div>
-                    <div style="font-size: 11px; line-height: 1.6;">
-                        <p style="margin: 3px 0;">📱 ${data.phone}</p>
-                        ${data.email ? `<p style="margin: 3px 0;">📧 ${data.email}</p>` : ''}
-                        ${data.website ? `<p style="margin: 3px 0;">🌐 ${data.website}</p>` : ''}
-                        ${data.address ? `<p style="margin: 3px 0;">📍 ${data.address}</p>` : ''}
-                    </div>
+            return `<div style="direction: ${dir}; font-family: ${fontFamily}; width: 340px; height: 190px; ${bgStyle} border-radius: 15px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; color: white; box-shadow: 0 4px 15px rgba(0,0,0,0.2); box-sizing: border-box;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                    <div><h2 style="font-size: 24px; margin: 0 0 5px 0; text-shadow: 0 2px 4px rgba(0,0,0,0.3);">${data.name}</h2>
+                    <p style="font-size: 14px; margin: 0; opacity: 0.95;">${data.title}</p>
+                    ${data.company ? `<p style="font-size: 12px; margin: 5px 0 0 0; opacity: 0.85;">${data.company}</p>` : ''}</div>${photoHTML}
                 </div>
-            `;
+                <div style="font-size: 11px; line-height: 1.6;">
+                    <p style="margin: 3px 0;">📱 ${data.phone}</p>
+                    ${data.email ? `<p style="margin: 3px 0;">📧 ${data.email}</p>` : ''}
+                    ${data.website ? `<p style="margin: 3px 0;">🌐 ${data.website}</p>` : ''}
+                    ${data.address ? `<p style="margin: 3px 0;">📍 ${data.address}</p>` : ''}
+                </div></div>`;
             
         case 'certificate':
-            return `
-                <div style="direction: ${dir}; font-family: ${fontFamily}; padding: 60px; ${bgStyle} min-height: 800px; border: 8px double ${primaryColor}; position: relative; box-sizing: border-box;">
-                    <div style="border: 2px solid ${primaryColor}; padding: 40px; min-height: 700px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; background: rgba(255,255,255,0.9);">
-                        <h1 style="color: ${primaryColor}; font-size: 48px; margin-bottom: 30px;">${data.title}</h1>
-                        <p style="font-size: 20px; margin-bottom: 20px; ${textDark}">${isFa ? 'بدینوسیله گواهی می‌شود' : 'This is to certify that'}</p>
-                        <h2 style="color: ${primaryColor}; font-size: 36px; margin: 20px 0; border-bottom: 2px solid ${primaryColor}; padding-bottom: 10px; display: inline-block;">${data.recipientName}</h2>
-                        <p style="font-size: 18px; line-height: 1.8; max-width: 600px; margin: 30px auto; ${textDark}">${data.description.replace(/\n/g, '<br>')}</p>
-                        <div style="margin-top: 50px; width: 100%; display: flex; justify-content: space-between; align-items: flex-end;">
-                            <div style="text-align: ${isFa ? 'right' : 'left'};">
-                                <p style="font-size: 16px; margin: 5px 0; ${textDark}"><strong>${isFa ? 'تاریخ' : 'Date'}:</strong> ${data.date}</p>
-                                ${data.certificateNumber ? `<p style="font-size: 14px; margin: 5px 0; ${textDark}">${isFa ? 'شماره' : 'No'}: ${data.certificateNumber}</p>` : ''}
-                            </div>
-                            <div style="text-align: center;">
-                                <div style="border-top: 2px solid #333; padding-top: 10px; min-width: 150px;">
-                                    <p style="font-size: 16px; margin: 0; ${textDark}"><strong>${data.issuerName}</strong></p>
-                                    ${data.issuerTitle ? `<p style="font-size: 14px; margin: 5px 0 0 0; color: #666;">${data.issuerTitle}</p>` : ''}
-                                </div>
+            return `<div style="direction: ${dir}; font-family: ${fontFamily}; padding: 60px; ${bgStyle} min-height: 800px; border: 8px double ${primaryColor}; position: relative; box-sizing: border-box;">
+                <div style="border: 2px solid ${primaryColor}; padding: 40px; min-height: 700px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; background: rgba(255,255,255,0.9);">
+                    <h1 style="color: ${primaryColor}; font-size: 48px; margin-bottom: 30px;">${data.title}</h1>
+                    <p style="font-size: 20px; margin-bottom: 20px; ${textDark}">${isFa ? 'بدینوسیله گواهی می‌شود' : 'This is to certify that'}</p>
+                    <h2 style="color: ${primaryColor}; font-size: 36px; margin: 20px 0; border-bottom: 2px solid ${primaryColor}; padding-bottom: 10px; display: inline-block;">${data.recipientName}</h2>
+                    <p style="font-size: 18px; line-height: 1.8; max-width: 600px; margin: 30px auto; ${textDark}">${data.description.replace(/\n/g, '<br>')}</p>
+                    <div style="margin-top: 50px; width: 100%; display: flex; justify-content: space-between; align-items: flex-end;">
+                        <div style="text-align: ${isFa ? 'right' : 'left'};">
+                            <p style="font-size: 16px; margin: 5px 0; ${textDark}"><strong>${isFa ? 'تاریخ' : 'Date'}:</strong> ${data.date}</p>
+                            ${data.certificateNumber ? `<p style="font-size: 14px; margin: 5px 0; ${textDark}">${isFa ? 'شماره' : 'No'}: ${data.certificateNumber}</p>` : ''}
+                        </div>
+                        <div style="text-align: center;">
+                            <div style="border-top: 2px solid #333; padding-top: 10px; min-width: 150px;">
+                                <p style="font-size: 16px; margin: 0; ${textDark}"><strong>${data.issuerName}</strong></p>
+                                ${data.issuerTitle ? `<p style="font-size: 14px; margin: 5px 0 0 0; color: #666;">${data.issuerTitle}</p>` : ''}
                             </div>
                         </div>
                     </div>
-                </div>
-            `;
+                </div></div>`;
             
         case 'form':
-            return `
-                <div style="direction: ${dir}; font-family: ${fontFamily}; padding: 40px; ${bgStyle} min-height: 1100px; box-sizing: border-box;">
-                    <div style="background-color: ${primaryColor}; color: white; padding: 25px; border-radius: 10px; text-align: center; margin-bottom: 30px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
-                        <h1 style="font-size: 28px; margin: 0;">${data.formTitle}</h1>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 30px;">
-                        ${data.formNumber ? `<p style="font-size: 16px; ${textDark}"><strong>${isFa ? 'شماره فرم' : 'Form No'}:</strong> ${data.formNumber}</p>` : '<div></div>'}
-                        <p style="font-size: 16px; ${textDark}"><strong>${isFa ? 'تاریخ' : 'Date'}:</strong> ${data.date}</p>
-                    </div>
-                    <div style="${cardStyle} margin-bottom: 25px;">
-                        <h3 style="color: ${primaryColor}; margin-top: 0; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px;">${isFa ? 'اطلاعات متقاضی' : 'Applicant Info'}</h3>
-                        <p style="margin: 8px 0; ${textDark}"><strong>${isFa ? 'نام' : 'Name'}:</strong> ${data.applicantName}</p>
-                        ${data.applicantId ? `<p style="margin: 8px 0; ${textDark}"><strong>${isFa ? 'کد ملی' : 'National ID'}:</strong> ${data.applicantId}</p>` : ''}
-                        ${data.department ? `<p style="margin: 8px 0; ${textDark}"><strong>${isFa ? 'واحد سازمانی' : 'Department'}:</strong> ${data.department}</p>` : ''}
-                    </div>
-                    <div style="margin-bottom: 25px; ${cardStyle}">
-                        <h3 style="color: ${primaryColor}; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px; margin-top: 0;">${isFa ? 'موضوع' : 'Subject'}</h3>
-                        <p style="font-size: 16px; margin-top: 10px; ${textDark}">${data.subject}</p>
-                    </div>
-                    <div style="margin-bottom: 25px; ${cardStyle}">
-                        <h3 style="color: ${primaryColor}; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px; margin-top: 0;">${isFa ? 'متن درخواست' : 'Content'}</h3>
-                        <p style="line-height: 2; margin-top: 10px; font-size: 15px; ${textDark}">${data.content.replace(/\n/g, '<br>')}</p>
-                    </div>
-                    ${data.signature ? `
-                    <div style="margin-top: 50px; text-align: ${isFa ? 'left' : 'right'};">
-                        <p style="font-size: 16px; ${textDark}"><strong>${isFa ? 'امضا' : 'Signature'}:</strong> ${data.signature}</p>
-                        <div style="margin-top: 40px; border-top: 1px solid #333; display: inline-block; padding-top: 5px; min-width: 150px;">
-                            <p style="margin: 0; font-size: 14px; color: #666;">${isFa ? 'مهر و امضا' : 'Stamp & Signature'}</p>
-                        </div>
-                    </div>
-                    ` : ''}
+            return `<div style="direction: ${dir}; font-family: ${fontFamily}; padding: 40px; ${bgStyle} min-height: 1100px; box-sizing: border-box;">
+                <div style="background-color: ${primaryColor}; color: white; padding: 25px; border-radius: 10px; text-align: center; margin-bottom: 30px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+                    <h1 style="font-size: 28px; margin: 0;">${data.formTitle}</h1>
                 </div>
-            `;
+                <div style="display: flex; justify-content: space-between; margin-bottom: 30px;">
+                    ${data.formNumber ? `<p style="font-size: 16px; ${textDark}"><strong>${isFa ? 'شماره فرم' : 'Form No'}:</strong> ${data.formNumber}</p>` : '<div></div>'}
+                    <p style="font-size: 16px; ${textDark}"><strong>${isFa ? 'تاریخ' : 'Date'}:</strong> ${data.date}</p>
+                </div>
+                <div style="${cardStyle} margin-bottom: 25px;">
+                    <h3 style="color: ${primaryColor}; margin-top: 0; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px;">${isFa ? 'اطلاعات متقاضی' : 'Applicant Info'}</h3>
+                    <p style="margin: 8px 0; ${textDark}"><strong>${isFa ? 'نام' : 'Name'}:</strong> ${data.applicantName}</p>
+                    ${data.applicantId ? `<p style="margin: 8px 0; ${textDark}"><strong>${isFa ? 'کد ملی' : 'National ID'}:</strong> ${data.applicantId}</p>` : ''}
+                    ${data.department ? `<p style="margin: 8px 0; ${textDark}"><strong>${isFa ? 'واحد سازمانی' : 'Department'}:</strong> ${data.department}</p>` : ''}
+                </div>
+                <div style="margin-bottom: 25px; ${cardStyle}">
+                    <h3 style="color: ${primaryColor}; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px; margin-top: 0;">${isFa ? 'موضوع' : 'Subject'}</h3>
+                    <p style="font-size: 16px; margin-top: 10px; ${textDark}">${data.subject}</p>
+                </div>
+                <div style="margin-bottom: 25px; ${cardStyle}">
+                    <h3 style="color: ${primaryColor}; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px; margin-top: 0;">${isFa ? 'متن درخواست' : 'Content'}</h3>
+                    <p style="line-height: 2; margin-top: 10px; font-size: 15px; ${textDark}">${data.content.replace(/\n/g, '<br>')}</p>
+                </div>
+                ${data.signature ? `<div style="margin-top: 50px; text-align: ${isFa ? 'left' : 'right'};">
+                    <p style="font-size: 16px; ${textDark}"><strong>${isFa ? 'امضا' : 'Signature'}:</strong> ${data.signature}</p>
+                    <div style="margin-top: 40px; border-top: 1px solid #333; display: inline-block; padding-top: 5px; min-width: 150px;">
+                        <p style="margin: 0; font-size: 14px; color: #666;">${isFa ? 'مهر و امضا' : 'Stamp & Signature'}</p>
+                    </div></div>` : ''}
+            </div>`;
     }
 }
 
@@ -1538,13 +1472,10 @@ if (convertTextBtn) {
             const dir = isFa ? 'rtl' : 'ltr';
             const fontFamily = "'Vazirmatn', Tahoma, Arial, sans-serif";
 
-            const htmlContent = `
-                <div style="direction: ${dir}; font-family: ${fontFamily}; padding: 40px; background: ${bgColor}; min-height: 1100px; box-sizing: border-box;">
-                    <div style="background: rgba(255,255,255,0.5); padding: 30px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-                        <div style="color: ${color}; font-size: ${fontSize}px; line-height: 2; white-space: pre-wrap; word-wrap: break-word;">${text.replace(/\n/g, '<br>')}</div>
-                    </div>
-                </div>
-            `;
+            const htmlContent = `<div style="direction: ${dir}; font-family: ${fontFamily}; padding: 40px; background: ${bgColor}; min-height: 1100px; box-sizing: border-box;">
+                <div style="background: rgba(255,255,255,0.5); padding: 30px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                    <div style="color: ${color}; font-size: ${fontSize}px; line-height: 2; white-space: pre-wrap; word-wrap: break-word;">${text.replace(/\n/g, '<br>')}</div>
+                </div></div>`;
 
             const container = document.createElement('div');
             container.style.position = 'absolute';
@@ -1558,11 +1489,7 @@ if (convertTextBtn) {
             await new Promise(resolve => setTimeout(resolve, 500));
 
             const canvas = await html2canvas(container, {
-                scale: 2,
-                useCORS: true,
-                allowTaint: true,
-                backgroundColor: bgColor,
-                logging: false
+                scale: 2, useCORS: true, allowTaint: true, backgroundColor: bgColor, logging: false
             });
 
             document.body.removeChild(container);
