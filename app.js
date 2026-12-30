@@ -1,6 +1,7 @@
 ﻿// ===== اطلاعات نسخه =====
 const APP_VERSION = '1.0.0';
 const APP_BUILD_DATE = '1403/09/22';
+
 // ===== سیستم لاگ‌گیری =====
 let debugLogs = [];
 let originalConsoleLog = console.log;
@@ -47,6 +48,7 @@ window.addEventListener('error', (event) => {
 window.addEventListener('unhandledrejection', (event) => {
     addLog(`خطای Promise: ${event.reason}`, 'error');
 });
+
 // ===== بررسی SDK ایتا =====
 const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 let isEitaaApp = false;
@@ -235,52 +237,6 @@ function hideLoading(el) {
     if (el && el.parentNode) el.parentNode.removeChild(el);
 }
 
-// ===== آپلود به file.io =====
-// ===== آپلود با چند سرویس (fallback) =====
-// ===== آپلود به catbox.moe =====
-async function uploadToFile(file, fileName) {
-    // اجبار پسوند .pdf
-    if (!fileName.toLowerCase().endsWith('.pdf')) {
-        fileName = fileName + '.pdf';
-    }
-    
-    const pdfFile = new File([file], fileName, { type: 'application/pdf' });
-    
-    const formData = new FormData();
-    formData.append('reqtype', 'fileupload');
-    formData.append('fileToUpload', pdfFile);
-    
-    addLog(`📤 Uploading to catbox.moe... ${fileName} (${file.size} bytes)`, 'info');
-    
-    try {
-        const response = await fetch('https://catbox.moe/user/api.php', {
-            method: 'POST',
-            body: formData
-        });
-        
-        addLog(`📥 Response status: ${response.status}`, 'info');
-        
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-        }
-        
-        const url = await response.text();
-        addLog(`📄 Response text: ${url}`, 'info');
-        
-        // بررسی URL معتبر
-        if (!url.startsWith('http')) {
-            throw new Error(`Invalid URL returned: ${url}`);
-        }
-        
-        addLog(`✅ Upload complete: ${url}`, 'info');
-        return { url, service: 'catbox.moe' };
-        
-    } catch (error) {
-        addLog(`❌ catbox.moe error: ${error.message}`, 'error');
-        throw error;
-    }
-}
-
 // ===== تابع بازگشت به ایتا =====
 function backToEitaa() {
     if (window.Eitaa && window.Eitaa.WebApp) {
@@ -307,78 +263,83 @@ if (isEitaaApp) {
     document.body.classList.add('eitaa-mode');
 }
 
-// ===== تابع اصلی دانلود =====
-// ===== تابع اصلی دانلود =====
+// ===== تابع اصلی دانلود (Data URL + openLink) =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
         return;
     }
     
-    addLog(`📄 Download requested: ${fileName}, Size: ${blob.size} bytes`, 'info');
+    addLog(`📄 Download: ${fileName}, Size: ${blob.size} bytes`, 'info');
     
     const file = new File([blob], fileName, { type: 'application/pdf' });
     
     // ===== روش ۱: Web Share API =====
-    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+    if (navigator.share) {
         try {
-            addLog('🔄 Trying Web Share API...', 'info');
-            await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
-            addLog('✅ Shared via Web Share API', 'info');
-            return;
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                addLog('🔄 Trying Web Share with files...', 'info');
+                await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
+                addLog('✅ Shared via Web Share API', 'info');
+                return;
+            }
         } catch (err) {
             if (err.name !== 'AbortError') {
                 addLog(`⚠️ Web Share failed: ${err.message}`, 'warn');
             }
         }
-    } else {
-        addLog('⚠️ Web Share not available', 'warn');
     }
     
-    // ===== روش ۲: آپلود + SDK ایتا =====
-    if (isEitaaApp && window.Eitaa && window.Eitaa.WebApp) {
-        const loading = showLoading(t('uploadingFile'));
-        
+    // ===== روش ۲: Data URL + Eitaa.WebApp.openLink =====
+    if (isEitaaApp && window.Eitaa?.WebApp?.openLink) {
         try {
-            const result = await uploadToFile(file, fileName);
-            hideLoading(loading);
+            addLog('🔄 Converting to Data URL...', 'info');
             
-            addLog(`📦 Got download URL: ${result.url}`, 'info');
+            const reader = new FileReader();
             
-            if (typeof window.Eitaa.WebApp.downloadFile === 'function') {
-                addLog('🚀 Calling Eitaa.WebApp.downloadFile...', 'info');
-                window.Eitaa.WebApp.downloadFile({
-                    url: result.url,
-                    file_name: fileName.endsWith('.pdf') ? fileName : fileName + '.pdf'
-                });
-                alert(t('downloadReady'));
-                addLog('✅ SDK downloadFile called successfully', 'info');
-                return;
-            } else {
-                addLog('❌ Eitaa.WebApp.downloadFile is not a function', 'error');
-            }
+            reader.onload = function() {
+                const dataUrl = reader.result;
+                addLog(`📦 Data URL created (${dataUrl.length} chars)`, 'info');
+                
+                addLog('🚀 Calling Eitaa.WebApp.openLink with Data URL...', 'info');
+                window.Eitaa.WebApp.openLink(dataUrl);
+                addLog('✅ openLink called successfully', 'info');
+                
+                alert('✅ فایل در حال باز شدن است...');
+            };
             
-            if (typeof window.Eitaa.WebApp.openLink === 'function') {
-                addLog('🔗 Falling back to openLink...', 'info');
-                window.Eitaa.WebApp.openLink(result.url);
-                return;
-            }
+            reader.onerror = function() {
+                addLog('❌ FileReader error', 'error');
+                alert('❌ خطا در خواندن فایل');
+            };
             
-            alert('✅ فایل آماده است!\n\nاز منوی اشتراک‌گذاری استفاده کنید.');
+            reader.readAsDataURL(blob);
             return;
             
         } catch (e) {
-            hideLoading(loading);
-            addLog(`❌ All upload methods failed: ${e.message}`, 'error');
-            
-            alert('❌ خطا در آپلود فایل.\n\nلطفاً از منوی اشتراک‌گذاری گوشی استفاده کنید.');
+            addLog(`❌ Data URL method failed: ${e.message}`, 'error');
         }
-        
-        return;
     }
     
-    // ===== روش ۳: دانلود مستقیم (مرورگر) =====
-    addLog('💻 Downloading directly via Blob URL', 'info');
+    // ===== روش ۳: Blob URL + Eitaa.WebApp.openLink =====
+    if (isEitaaApp && window.Eitaa?.WebApp?.openLink) {
+        try {
+            const blobUrl = URL.createObjectURL(blob);
+            addLog(`🔗 Blob URL: ${blobUrl}`, 'info');
+            
+            window.Eitaa.WebApp.openLink(blobUrl);
+            addLog('✅ openLink with Blob URL called', 'info');
+            
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+            return;
+            
+        } catch (e) {
+            addLog(`❌ Blob URL method failed: ${e.message}`, 'error');
+        }
+    }
+    
+    // ===== روش ۴: دانلود مستقیم (مرورگر) =====
+    addLog('💻 Direct download via Blob URL', 'info');
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -687,7 +648,7 @@ convertBtn.addEventListener('click', async () => {
             }
 
             if (i === 0) {
-                pdf = new jsPDF({ orientation: currentOrientation, unit: 'mm', format: pageSize });
+                pdf = new jsPDF({ orientation: currentOrientation, unit: 'mm', format: pageSize, compress: true });
             } else {
                 pdf.addPage(pageSize, currentOrientation);
             }
@@ -1164,13 +1125,13 @@ async function generateTemplatePDF() {
         
         let pdf;
         if (currentTemplate === 'card') {
-            pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [90, 50] });
+            pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [90, 50], compress: true });
             pdf.addImage(imgData, 'PNG', 0, 0, 90, 50);
         } else if (currentTemplate === 'certificate') {
-            pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+            pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
             pdf.addImage(imgData, 'PNG', 0, 0, 297, 210);
         } else {
-            pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
             const imgWidth = 210;
             const imgHeight = (canvas.height * imgWidth) / canvas.width;
             pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
@@ -1536,7 +1497,7 @@ if (convertTextBtn) {
             const { jsPDF } = window.jspdf;
             const imgData = canvas.toDataURL('image/png');
             
-            const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
             const imgWidth = 210;
             const imgHeight = (canvas.height * imgWidth) / canvas.width;
             

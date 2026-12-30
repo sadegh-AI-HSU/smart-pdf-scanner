@@ -37,7 +37,7 @@ body {
 
 .container { max-width: 600px; margin: 0 auto; }
 
-/* ===== دکمه بازگشت به ایتا (نوار بالا) ===== */
+/* دکمه بازگشت به ایتا */
 .eitaa-back-bar {
     position: fixed;
     top: 0; left: 0; right: 0;
@@ -73,7 +73,6 @@ body {
     transform: scale(1.05);
 }
 
-/* دکمه شناور پایین */
 .eitaa-floating-back {
     position: fixed;
     bottom: 80px;
@@ -735,6 +734,7 @@ body.eitaa-mode .header { padding-top: 50px; }
     from { opacity: 1; }
     to { opacity: 0; }
 }
+
 /* باکس لاگ */
 .debug-log-btn {
     position: fixed;
