@@ -270,7 +270,7 @@ async function uploadToFile(file, fileName) {
     }
     
     // ⚠️ آدرس Cloudflare Worker شما
-    const WORKER_URL = 'https://pdf-uploader.mht575349.workers.dev';
+    const WORKER_URL = 'https://pdf-uploader.mht575349.workers.dev/upload';
     
     addLog(`📤 Uploading to Cloudflare Worker...`, 'info');
     
