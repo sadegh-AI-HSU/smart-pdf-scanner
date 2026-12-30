@@ -237,6 +237,7 @@ function hideLoading(el) {
 
 // ===== آپلود به file.io =====
 // ===== آپلود با چند سرویس (fallback) =====
+// ===== آپلود به catbox.moe =====
 async function uploadToFile(file, fileName) {
     // اجبار پسوند .pdf
     if (!fileName.toLowerCase().endsWith('.pdf')) {
@@ -245,101 +246,39 @@ async function uploadToFile(file, fileName) {
     
     const pdfFile = new File([file], fileName, { type: 'application/pdf' });
     
-    const services = [
-        {
-            name: 'catbox.moe',
-            url: 'https://catbox.moe/user/api.php',
-            method: async (f) => {
-                const fd = new FormData();
-                fd.append('reqtype', 'fileupload');
-                fd.append('fileToUpload', f);
-                
-                addLog(`📤 Uploading to catbox.moe...`, 'info');
-                const r = await fetch('https://catbox.moe/user/api.php', {
-                    method: 'POST',
-                    body: fd
-                });
-                
-                addLog(`📥 catbox response status: ${r.status}`, 'info');
-                
-                if (!r.ok) throw new Error(`catbox HTTP ${r.status}`);
-                
-                const text = await r.text();
-                addLog(`📄 catbox response: ${text}`, 'info');
-                
-                if (!text.startsWith('http')) {
-                    throw new Error('catbox returned invalid URL');
-                }
-                return text.trim();
-            }
-        },
-        {
-            name: 'tmpfiles.org',
-            url: 'https://tmpfiles.org/api/v1/upload',
-            method: async (f) => {
-                const fd = new FormData();
-                fd.append('file', f);
-                
-                addLog(`📤 Uploading to tmpfiles.org...`, 'info');
-                const r = await fetch('https://tmpfiles.org/api/v1/upload', {
-                    method: 'POST',
-                    body: fd
-                });
-                
-                addLog(`📥 tmpfiles response status: ${r.status}`, 'info');
-                
-                if (!r.ok) throw new Error(`tmpfiles HTTP ${r.status}`);
-                
-                const data = await r.json();
-                addLog(`📄 tmpfiles response: ${JSON.stringify(data)}`, 'info');
-                
-                if (data.status !== 'success' || !data.data?.url) {
-                    throw new Error('tmpfiles failed: ' + (data.message || 'no url'));
-                }
-                
-                return data.data.url.replace('tmpfiles.org/', 'tmpfiles.org/dl/');
-            }
-        },
-        {
-            name: 'file.io',
-            url: 'https://file.io/?expires=1d',
-            method: async (f) => {
-                const fd = new FormData();
-                fd.append('file', f);
-                
-                addLog(`📤 Uploading to file.io...`, 'info');
-                const r = await fetch('https://file.io/?expires=1d', {
-                    method: 'POST',
-                    body: fd
-                });
-                
-                addLog(`📥 file.io response status: ${r.status}`, 'info');
-                
-                if (!r.ok) throw new Error(`file.io HTTP ${r.status}`);
-                
-                const data = await r.json();
-                addLog(`📄 file.io response: ${JSON.stringify(data)}`, 'info');
-                
-                if (!data.success || !data.link) {
-                    throw new Error('file.io failed');
-                }
-                return data.link;
-            }
-        }
-    ];
+    const formData = new FormData();
+    formData.append('reqtype', 'fileupload');
+    formData.append('fileToUpload', pdfFile);
     
-    // امتحان هر سرویس به ترتیب
-    for (const service of services) {
-        try {
-            const url = await service.method(pdfFile);
-            addLog(`✅ Upload successful via ${service.name}: ${url}`, 'info');
-            return { url, service: service.name };
-        } catch (err) {
-            addLog(`❌ ${service.name} failed: ${err.message}`, 'error');
+    addLog(`📤 Uploading to catbox.moe... ${fileName} (${file.size} bytes)`, 'info');
+    
+    try {
+        const response = await fetch('https://catbox.moe/user/api.php', {
+            method: 'POST',
+            body: formData
+        });
+        
+        addLog(`📥 Response status: ${response.status}`, 'info');
+        
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
         }
+        
+        const url = await response.text();
+        addLog(`📄 Response text: ${url}`, 'info');
+        
+        // بررسی URL معتبر
+        if (!url.startsWith('http')) {
+            throw new Error(`Invalid URL returned: ${url}`);
+        }
+        
+        addLog(`✅ Upload complete: ${url}`, 'info');
+        return { url, service: 'catbox.moe' };
+        
+    } catch (error) {
+        addLog(`❌ catbox.moe error: ${error.message}`, 'error');
+        throw error;
     }
-    
-    throw new Error('All upload services failed');
 }
 
 // ===== تابع بازگشت به ایتا =====
