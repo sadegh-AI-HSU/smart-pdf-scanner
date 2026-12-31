@@ -415,6 +415,17 @@
         🔙 ایتا
     </button>
 
+    <!-- باکس نمایش لاگ -->
+    <button class="debug-log-btn" onclick="toggleDebugLog()">🐛 لاگ</button>
+    <div class="debug-log-panel" id="debugLogPanel">
+        <div class="debug-log-header">
+            <span>📋 لاگ خطاها</span>
+            <button onclick="clearDebugLog()">پاک کردن</button>
+            <button onclick="toggleDebugLog()">✕</button>
+        </div>
+        <div class="debug-log-content" id="debugLogContent"></div>
+    </div>
+
     <script src="app.js"></script>
 </body>
 </html>

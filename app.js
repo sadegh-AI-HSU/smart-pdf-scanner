@@ -54,7 +54,7 @@ const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera
 let isEitaaApp = false;
 
 if (window.Eitaa && window.Eitaa.WebApp) {
-    console.log('✅ Eitaa SDK detected');
+    addLog('✅ Eitaa SDK detected', 'info');
     try {
         window.Eitaa.WebApp.ready();
         window.Eitaa.WebApp.expand();
@@ -246,7 +246,7 @@ function backToEitaa() {
                 return;
             }
         } catch (e) {
-            console.log('SDK close error:', e);
+            addLog('SDK close error: ' + e.message, 'error');
         }
     }
     alert('برای بازگشت به ایتا، دکمه Back گوشی خود را فشار دهید.');
@@ -263,13 +263,12 @@ if (isEitaaApp) {
     document.body.classList.add('eitaa-mode');
 }
 
-// ===== آپلود به Cloudflare Worker =====
+// ===== آپلود به Cloudflare Worker (KV) =====
 async function uploadToFile(file, fileName) {
     if (!fileName.toLowerCase().endsWith('.pdf')) {
         fileName = fileName + '.pdf';
     }
     
-    // ⚠️ آدرس Cloudflare Worker شما
     const WORKER_URL = 'https://pdf-uploader.mht575349.workers.dev/upload';
     
     addLog(`📤 Uploading to Cloudflare Worker...`, 'info');
@@ -297,20 +296,21 @@ async function uploadToFile(file, fileName) {
     return { url: data.url, service: 'Cloudflare' };
 }
 
-// ===== تابع اصلی دانلود =====
+// ===== تابع اصلی دانلود (روش قبلی که کار می‌کرد) =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
         return;
     }
     
-    addLog(`📄 Download: ${fileName}, Size: ${blob.size}`, 'info');
+    addLog(`📄 Download: ${fileName}, Size: ${blob.size} bytes`, 'info');
     
     const file = new File([blob], fileName, { type: 'application/pdf' });
     
-    // ===== روش ۱: Web Share API =====
+    // ===== روش ۱: Web Share API (موبایل) =====
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
+            addLog('🔄 Trying Web Share API...', 'info');
             await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
             addLog('✅ Shared via Web Share API', 'info');
             return;
@@ -321,7 +321,7 @@ async function downloadFile(blob, fileName) {
         }
     }
     
-    // ===== روش ۲: Cloudflare Worker + SDK downloadFile =====
+    // ===== روش ۲: Cloudflare Worker + SDK downloadFile (ایتا) =====
     if (isEitaaApp && window.Eitaa?.WebApp?.downloadFile) {
         const loading = showLoading(t('uploadingFile'));
         
@@ -350,24 +350,75 @@ async function downloadFile(blob, fileName) {
         return;
     }
     
-    // ===== روش ۳: دانلود مستقیم (مرورگر) =====
-    addLog('💻 Direct download via Blob URL', 'info');
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName.endsWith('.pdf') ? fileName : fileName + '.pdf';
-    link.style.display = 'none';
-    document.body.appendChild(link);
-    link.click();
-    
-    setTimeout(() => {
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-    }, 100);
-    
-    setTimeout(() => {
+    // ===== روش ۳: دانلود مستقیم با Blob URL (دسکتاپ) =====
+    try {
+        addLog('💻 Trying direct download via Blob URL...', 'info');
+        
+        const url = URL.createObjectURL(blob);
+        addLog(`🔗 Blob URL created`, 'info');
+        
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName.endsWith('.pdf') ? fileName : fileName + '.pdf';
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        
+        await new Promise(resolve => setTimeout(resolve, 100));
+        link.click();
+        
+        setTimeout(() => {
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            addLog('🧹 Cleaned up Blob URL', 'info');
+        }, 1000);
+        
+        addLog('✅ Direct download triggered', 'info');
         alert('✅ فایل دانلود شد!\n\n📁 نام فایل: ' + fileName);
-    }, 300);
+        return;
+        
+    } catch (e) {
+        addLog(`❌ Direct download failed: ${e.message}`, 'error');
+    }
+    
+    // ===== روش ۴: باز کردن در تب جدید =====
+    try {
+        addLog('🪟 Trying to open in new tab...', 'info');
+        const url = URL.createObjectURL(blob);
+        const newWindow = window.open(url, '_blank');
+        
+        if (newWindow) {
+            addLog('✅ Opened in new tab', 'info');
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+            return;
+        } else {
+            addLog('⚠️ Popup blocked', 'warn');
+        }
+    } catch (e) {
+        addLog(`❌ New tab failed: ${e.message}`, 'error');
+    }
+    
+    // ===== روش ۵: استفاده از Worker (دسکتاپ fallback) =====
+    try {
+        addLog('🔄 Trying Cloudflare Worker (desktop fallback)...', 'info');
+        
+        const result = await uploadToFile(file, fileName);
+        
+        addLog(`📦 Got Worker URL: ${result.url}`, 'info');
+        addLog('🌐 Opening Worker URL in new tab...', 'info');
+        
+        window.open(result.url, '_blank');
+        
+        addLog('✅ Worker URL opened', 'info');
+        alert('✅ فایل آماده دانلود است!\n\nدر تب جدید باز شد.');
+        return;
+        
+    } catch (e) {
+        addLog(`❌ Worker fallback failed: ${e.message}`, 'error');
+    }
+    
+    // ===== همه روش‌ها شکست خورد =====
+    addLog('❌ All download methods failed', 'error');
+    alert('❌ دانلود خودکار ممکن نیست.\n\nلطفاً از منوی مرورگر گزینه "Save as" را انتخاب کنید.');
 }
 
 // ===== تابع اشتراک‌گذاری =====
