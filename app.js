@@ -321,7 +321,7 @@ async function downloadFile(blob, fileName) {
         }
     }
     
-    // ===== روش ۲: Cloudflare Worker + SDK downloadFile (ایتا) =====
+    // ===== روش ۲: باز کردن URL در همان صفحه (به جای popup) =====
     if (isEitaaApp && window.Eitaa?.WebApp?.downloadFile) {
         const loading = showLoading(t('uploadingFile'));
         
@@ -330,21 +330,33 @@ async function downloadFile(blob, fileName) {
             hideLoading(loading);
             
             addLog(`📦 Got URL: ${result.url}`, 'info');
-            addLog('🚀 Calling Eitaa.WebApp.downloadFile...', 'info');
             
-            window.Eitaa.WebApp.downloadFile({
-                url: result.url,
-                file_name: fileName.endsWith('.pdf') ? fileName : fileName + '.pdf'
-            });
+            // روش جدید: باز کردن URL در همان صفحه
+            addLog('🚀 Opening download URL...', 'info');
             
-            alert(t('downloadReady'));
-            addLog('✅ SDK downloadFile called', 'info');
+            // ساخت لینک مخفی و کلیک روی آن
+            const link = document.createElement('a');
+            link.href = result.url;
+            link.download = fileName;
+            link.target = '_blank';
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            
+            setTimeout(() => {
+                document.body.removeChild(link);
+            }, 1000);
+            
+            addLog('✅ Download link clicked', 'info');
+            alert('✅ فایل در حال دانلود است...\n\nاگر دانلود نشد، لینک را در مرورگر باز کنید:\n\n' + result.url);
             return;
             
         } catch (e) {
             hideLoading(loading);
-            addLog(`❌ Upload failed: ${e.message}`, 'error');
-            alert('❌ خطا در آپلود فایل.');
+            addLog(`❌ Download failed: ${e.message}`, 'error');
+            
+            // fallback: نمایش URL به کاربر
+            alert('❌ خطا در دانلود.\n\nلطفاً این لینک را در مرورگر باز کنید:\n\n' + (e.message || 'URL not available'));
         }
         
         return;
