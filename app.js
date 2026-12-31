@@ -297,6 +297,7 @@ async function uploadToFile(file, fileName) {
 }
 
 // ===== تابع اصلی دانلود (روش قبلی که کار می‌کرد) =====
+// ===== تابع اصلی دانلود =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
@@ -321,8 +322,8 @@ async function downloadFile(blob, fileName) {
         }
     }
     
-    // ===== روش ۲: باز کردن URL در همان صفحه (به جای popup) =====
-    if (isEitaaApp && window.Eitaa?.WebApp?.downloadFile) {
+    // ===== روش ۲: آپلود به Worker و نمایش لینک قابل کپی =====
+    if (isEitaaApp) {
         const loading = showLoading(t('uploadingFile'));
         
         try {
@@ -331,106 +332,268 @@ async function downloadFile(blob, fileName) {
             
             addLog(`📦 Got URL: ${result.url}`, 'info');
             
-            // روش جدید: باز کردن URL در همان صفحه
-            addLog('🚀 Opening download URL...', 'info');
+            // تلاش اول: SDK downloadFile
+            if (window.Eitaa?.WebApp?.downloadFile) {
+                try {
+                    addLog('🚀 Trying SDK downloadFile...', 'info');
+                    window.Eitaa.WebApp.downloadFile({
+                        url: result.url,
+                        file_name: fileName.endsWith('.pdf') ? fileName : fileName + '.pdf'
+                    });
+                    addLog('✅ SDK downloadFile called', 'info');
+                    
+                    // بعد از ۳ ثانیه، لینک را هم نشان بده (برای اطمینان)
+                    setTimeout(() => {
+                        showDownloadModal(result.url, fileName);
+                    }, 3000);
+                    
+                    return;
+                } catch (err) {
+                    addLog(`⚠️ SDK failed: ${err.message}`, 'warn');
+                }
+            }
             
-            // ساخت لینک مخفی و کلیک روی آن
-            const link = document.createElement('a');
-            link.href = result.url;
-            link.download = fileName;
-            link.target = '_blank';
-            link.style.display = 'none';
-            document.body.appendChild(link);
-            link.click();
-            
-            setTimeout(() => {
-                document.body.removeChild(link);
-            }, 1000);
-            
-            addLog('✅ Download link clicked', 'info');
-            alert('✅ فایل در حال دانلود است...\n\nاگر دانلود نشد، لینک را در مرورگر باز کنید:\n\n' + result.url);
+            // اگر SDK کار نکرد، لینک را نشان بده
+            showDownloadModal(result.url, fileName);
             return;
             
         } catch (e) {
             hideLoading(loading);
-            addLog(`❌ Download failed: ${e.message}`, 'error');
-            
-            // fallback: نمایش URL به کاربر
-            alert('❌ خطا در دانلود.\n\nلطفاً این لینک را در مرورگر باز کنید:\n\n' + (e.message || 'URL not available'));
+            addLog(`❌ Upload failed: ${e.message}`, 'error');
+            alert('❌ خطا در آپلود فایل.\n\n' + e.message);
+            return;
         }
-        
-        return;
     }
     
-    // ===== روش ۳: دانلود مستقیم با Blob URL (دسکتاپ) =====
+    // ===== روش ۳: دانلود مستقیم (دسکتاپ) =====
     try {
-        addLog('💻 Trying direct download via Blob URL...', 'info');
-        
+        addLog('💻 Direct download via Blob URL', 'info');
         const url = URL.createObjectURL(blob);
-        addLog(`🔗 Blob URL created`, 'info');
-        
         const link = document.createElement('a');
         link.href = url;
         link.download = fileName.endsWith('.pdf') ? fileName : fileName + '.pdf';
         link.style.display = 'none';
         document.body.appendChild(link);
-        
-        await new Promise(resolve => setTimeout(resolve, 100));
         link.click();
         
         setTimeout(() => {
             document.body.removeChild(link);
             URL.revokeObjectURL(url);
-            addLog('🧹 Cleaned up Blob URL', 'info');
-        }, 1000);
+        }, 100);
         
-        addLog('✅ Direct download triggered', 'info');
-        alert('✅ فایل دانلود شد!\n\n📁 نام فایل: ' + fileName);
-        return;
+        setTimeout(() => {
+            alert('✅ فایل دانلود شد!\n\n📁 نام فایل: ' + fileName);
+        }, 300);
         
     } catch (e) {
         addLog(`❌ Direct download failed: ${e.message}`, 'error');
+        alert('❌ خطا در دانلود فایل.');
     }
+}
+
+// ===== Modal نمایش لینک قابل کپی =====
+function showDownloadModal(url, fileName) {
+    // حذف modal قبلی اگر وجود دارد
+    const oldModal = document.getElementById('downloadModal');
+    if (oldModal) oldModal.remove();
     
-    // ===== روش ۴: باز کردن در تب جدید =====
+    const modal = document.createElement('div');
+    modal.id = 'downloadModal';
+    modal.style.cssText = `
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(0,0,0,0.85);
+        backdrop-filter: blur(10px);
+        z-index: 999999;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 20px;
+        font-family: 'Vazirmatn', Tahoma, Arial, sans-serif;
+    `;
+    
+    modal.innerHTML = `
+        <div style="
+            background: linear-gradient(135deg, #1a2f4e, #0a1628);
+            color: white;
+            border-radius: 20px;
+            padding: 25px;
+            max-width: 450px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,136,204,0.4);
+            border: 1px solid rgba(255,255,255,0.1);
+            animation: slideUp 0.4s ease;
+        ">
+            <div style="text-align: center; margin-bottom: 20px;">
+                <div style="font-size: 50px; margin-bottom: 10px;">📥</div>
+                <h3 style="font-size: 18px; margin: 0 0 8px 0; color: #4A90E2;">
+                    فایل PDF آماده است!
+                </h3>
+                <p style="font-size: 13px; color: #a0b8d8; margin: 0;">
+                    لینک زیر را کپی کرده و در مرورگر باز کنید
+                </p>
+            </div>
+            
+            <div style="
+                background: rgba(0,0,0,0.3);
+                border: 1px solid rgba(255,255,255,0.1);
+                border-radius: 10px;
+                padding: 12px;
+                margin-bottom: 15px;
+                word-break: break-all;
+                font-size: 12px;
+                font-family: monospace;
+                color: #7fd1ff;
+                max-height: 100px;
+                overflow-y: auto;
+                user-select: all;
+                -webkit-user-select: all;
+                cursor: text;
+            " id="downloadUrlBox" onclick="selectUrlText()">
+                ${url}
+            </div>
+            
+            <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                <button onclick="copyDownloadUrl('${url.replace(/'/g, "\\'")}')" style="
+                    flex: 1;
+                    background: linear-gradient(135deg, #4A90E2, #0088cc);
+                    color: white;
+                    border: none;
+                    padding: 14px;
+                    border-radius: 10px;
+                    font-size: 15px;
+                    font-weight: bold;
+                    cursor: pointer;
+                    font-family: inherit;
+                    box-shadow: 0 4px 15px rgba(74,144,226,0.4);
+                ">📋 کپی لینک</button>
+                
+                <button onclick="openDownloadUrl('${url.replace(/'/g, "\\'")}')" style="
+                    flex: 1;
+                    background: linear-gradient(135deg, #4caf50, #2e7d32);
+                    color: white;
+                    border: none;
+                    padding: 14px;
+                    border-radius: 10px;
+                    font-size: 15px;
+                    font-weight: bold;
+                    cursor: pointer;
+                    font-family: inherit;
+                    box-shadow: 0 4px 15px rgba(76,175,80,0.4);
+                ">🌐 باز کردن</button>
+            </div>
+            
+            <button onclick="closeDownloadModal()" style="
+                width: 100%;
+                background: rgba(255,255,255,0.1);
+                color: white;
+                border: 1px solid rgba(255,255,255,0.2);
+                padding: 12px;
+                border-radius: 10px;
+                font-size: 14px;
+                cursor: pointer;
+                font-family: inherit;
+            ">✕ بستن</button>
+            
+            <p style="
+                text-align: center;
+                margin: 15px 0 0 0;
+                font-size: 12px;
+                color: #8090a8;
+            ">
+                📁 نام فایل: ${fileName}
+            </p>
+        </div>
+    `;
+    
+    document.body.appendChild(modal);
+}
+
+// ===== کپی URL =====
+function copyDownloadUrl(url) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => {
+            showCopySuccess();
+        }).catch(() => {
+            fallbackCopy(url);
+        });
+    } else {
+        fallbackCopy(url);
+    }
+}
+
+// ===== fallback برای مرورگرهای قدیمی =====
+function fallbackCopy(text) {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.cssText = 'position:fixed;top:-1000px;';
+    document.body.appendChild(textarea);
+    textarea.select();
     try {
-        addLog('🪟 Trying to open in new tab...', 'info');
-        const url = URL.createObjectURL(blob);
-        const newWindow = window.open(url, '_blank');
-        
-        if (newWindow) {
-            addLog('✅ Opened in new tab', 'info');
-            setTimeout(() => URL.revokeObjectURL(url), 5000);
-            return;
-        } else {
-            addLog('⚠️ Popup blocked', 'warn');
-        }
-    } catch (e) {
-        addLog(`❌ New tab failed: ${e.message}`, 'error');
+        document.execCommand('copy');
+        showCopySuccess();
+    } catch (err) {
+        alert('❌ کپی ناموفق بود.\n\nلطفاً لینک را دستی انتخاب کنید.');
     }
-    
-    // ===== روش ۵: استفاده از Worker (دسکتاپ fallback) =====
-    try {
-        addLog('🔄 Trying Cloudflare Worker (desktop fallback)...', 'info');
-        
-        const result = await uploadToFile(file, fileName);
-        
-        addLog(`📦 Got Worker URL: ${result.url}`, 'info');
-        addLog('🌐 Opening Worker URL in new tab...', 'info');
-        
-        window.open(result.url, '_blank');
-        
-        addLog('✅ Worker URL opened', 'info');
-        alert('✅ فایل آماده دانلود است!\n\nدر تب جدید باز شد.');
-        return;
-        
-    } catch (e) {
-        addLog(`❌ Worker fallback failed: ${e.message}`, 'error');
+    document.body.removeChild(textarea);
+}
+
+// ===== انتخاب متن URL =====
+function selectUrlText() {
+    const box = document.getElementById('downloadUrlBox');
+    if (box) {
+        const range = document.createRange();
+        range.selectNodeContents(box);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
     }
+}
+
+// ===== باز کردن URL =====
+function openDownloadUrl(url) {
+    if (window.Eitaa?.WebApp?.openLink) {
+        window.Eitaa.WebApp.openLink(url);
+    } else {
+        window.open(url, '_blank');
+    }
+}
+
+// ===== پیام موفقیت کپی =====
+function showCopySuccess() {
+    const toast = document.createElement('div');
+    toast.textContent = '✅ لینک کپی شد!';
+    toast.style.cssText = `
+        position: fixed;
+        top: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: linear-gradient(135deg, #4caf50, #2e7d32);
+        color: white;
+        padding: 12px 24px;
+        border-radius: 30px;
+        font-size: 14px;
+        font-weight: bold;
+        z-index: 9999999;
+        box-shadow: 0 4px 20px rgba(76,175,80,0.5);
+        font-family: 'Vazirmatn', Tahoma;
+        animation: slideDown 0.3s ease;
+    `;
+    document.body.appendChild(toast);
     
-    // ===== همه روش‌ها شکست خورد =====
-    addLog('❌ All download methods failed', 'error');
-    alert('❌ دانلود خودکار ممکن نیست.\n\nلطفاً از منوی مرورگر گزینه "Save as" را انتخاب کنید.');
+    setTimeout(() => {
+        toast.style.animation = 'slideUp 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+    }, 2000);
+}
+
+// ===== بستن Modal =====
+function closeDownloadModal() {
+    const modal = document.getElementById('downloadModal');
+    if (modal) {
+        modal.style.animation = 'fadeOut 0.3s ease';
+        setTimeout(() => modal.remove(), 300);
+    }
 }
 
 // ===== تابع اشتراک‌گذاری =====

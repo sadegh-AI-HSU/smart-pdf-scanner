@@ -799,3 +799,13 @@ body.eitaa-mode .header { padding-top: 50px; }
     white-space: pre-wrap;
     word-break: break-all;
 }
+/* انیمیشن‌های Modal */
+@keyframes slideDown {
+    from { opacity: 0; transform: translate(-50%, -20px); }
+    to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@keyframes slideUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+}
