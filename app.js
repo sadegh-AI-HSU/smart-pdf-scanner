@@ -246,6 +246,7 @@ async function uploadToFile(file, fileName) {
 }
 
 // ===== تابع اصلی دانلود =====
+// ===== تابع اصلی دانلود =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
@@ -292,76 +293,23 @@ async function downloadFile(blob, fileName) {
     }
     
     // ===== روش ۳: دانلود مستقیم با Blob URL (دسکتاپ) =====
-    try {
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = fileName.endsWith('.pdf') ? fileName : fileName + '.pdf';
-        link.style.display = 'none';
-        document.body.appendChild(link);
-        
-        await new Promise(resolve => setTimeout(resolve, 100));
-        link.click();
-        
-        setTimeout(() => {
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-        }, 1000);
-        
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName.endsWith('.pdf') ? fileName : fileName + '.pdf';
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    
+    setTimeout(() => {
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    }, 100);
+    
+    setTimeout(() => {
         alert('✅ فایل دانلود شد!\n\n📁 نام فایل: ' + fileName);
-        return;
-        
-    } catch (e) {
-        console.error('Direct download failed:', e.message);
-    }
-    
-    // ===== روش ۴: باز کردن در تب جدید =====
-    try {
-        const url = URL.createObjectURL(blob);
-        const newWindow = window.open(url, '_blank');
-        
-        if (newWindow) {
-            setTimeout(() => URL.revokeObjectURL(url), 5000);
-            return;
-        }
-    } catch (e) {
-        console.error('New tab failed:', e.message);
-    }
-    
-    // ===== روش ۵: استفاده از Worker (دسکتاپ fallback) =====
-    try {
-        const WORKER_URL = 'https://pdf-uploader.mht575349.workers.dev/upload';
-        
-        const formData = new FormData();
-        formData.append('file', file, fileName);
-        formData.append('fileName', fileName);
-        
-        const response = await fetch(WORKER_URL, {
-            method: 'POST',
-            body: formData
-        });
-        
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
-        
-        const data = await response.json();
-        
-        if (!data.success || !data.url) {
-            throw new Error(data.error || 'Upload failed');
-        }
-        
-        window.open(data.url, '_blank');
-        alert('✅ فایل آماده دانلود است!\n\nدر تب جدید باز شد.');
-        return;
-        
-    } catch (e) {
-        console.error('Worker fallback failed:', e.message);
-    }
-    
-    alert('❌ دانلود خودکار ممکن نیست.\n\nلطفاً از منوی مرورگر گزینه "Save as" را انتخاب کنید.');
+    }, 300);
 }
-
 // ===== تابع اشتراک‌گذاری =====
 async function shareFile(blob, fileName) {
     const file = new File([blob], fileName, { type: blob.type });
