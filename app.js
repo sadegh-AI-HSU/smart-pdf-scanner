@@ -2,11 +2,59 @@
 const APP_VERSION = '1.0.0';
 const APP_BUILD_DATE = '1403/09/22';
 
+// ===== سیستم لاگ‌گیری =====
+let debugLogs = [];
+let originalConsoleLog = console.log;
+let originalConsoleError = console.error;
+
+function addLog(message, type = 'info') {
+    const time = new Date().toLocaleTimeString();
+    const prefix = type === 'error' ? '❌' : type === 'warn' ? '⚠️' : 'ℹ️';
+    const logEntry = `[${time}] ${prefix} ${message}`;
+    debugLogs.push(logEntry);
+    
+    const logContent = document.getElementById('debugLogContent');
+    if (logContent) {
+        logContent.textContent = debugLogs.join('\n');
+        logContent.scrollTop = logContent.scrollHeight;
+    }
+}
+
+console.log = function(...args) {
+    originalConsoleLog.apply(console, args);
+    addLog(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' '));
+};
+
+console.error = function(...args) {
+    originalConsoleError.apply(console, args);
+    addLog(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' '), 'error');
+};
+
+function toggleDebugLog() {
+    const panel = document.getElementById('debugLogPanel');
+    if (panel) panel.classList.toggle('show');
+}
+
+function clearDebugLog() {
+    debugLogs = [];
+    const logContent = document.getElementById('debugLogContent');
+    if (logContent) logContent.textContent = '';
+}
+
+window.addEventListener('error', (event) => {
+    addLog(`خطای جهانی: ${event.message} در ${event.filename}:${event.lineno}`, 'error');
+});
+
+window.addEventListener('unhandledrejection', (event) => {
+    addLog(`خطای Promise: ${event.reason}`, 'error');
+});
+
 // ===== بررسی SDK ایتا =====
 const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 let isEitaaApp = false;
 
 if (window.Eitaa && window.Eitaa.WebApp) {
+    console.log('✅ Eitaa SDK detected');
     try {
         window.Eitaa.WebApp.ready();
         window.Eitaa.WebApp.expand();
@@ -215,13 +263,16 @@ if (isEitaaApp) {
     document.body.classList.add('eitaa-mode');
 }
 
-// ===== آپلود به Cloudflare Worker (KV) =====
+// ===== آپلود به Cloudflare Worker =====
 async function uploadToFile(file, fileName) {
     if (!fileName.toLowerCase().endsWith('.pdf')) {
         fileName = fileName + '.pdf';
     }
     
+    // ⚠️ آدرس Cloudflare Worker شما
     const WORKER_URL = 'https://pdf-uploader.mht575349.workers.dev/upload';
+    
+    addLog(`📤 Uploading to Cloudflare Worker...`, 'info');
     
     const formData = new FormData();
     formData.append('file', file, fileName);
@@ -242,10 +293,10 @@ async function uploadToFile(file, fileName) {
         throw new Error(data.error || 'Upload failed');
     }
     
+    addLog(`✅ Upload complete: ${data.url}`, 'info');
     return { url: data.url, service: 'Cloudflare' };
 }
 
-// ===== تابع اصلی دانلود =====
 // ===== تابع اصلی دانلود =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
@@ -253,21 +304,24 @@ async function downloadFile(blob, fileName) {
         return;
     }
     
+    addLog(`📄 Download: ${fileName}, Size: ${blob.size}`, 'info');
+    
     const file = new File([blob], fileName, { type: 'application/pdf' });
     
-    // ===== روش ۱: Web Share API (موبایل) =====
+    // ===== روش ۱: Web Share API =====
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
             await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
+            addLog('✅ Shared via Web Share API', 'info');
             return;
         } catch (err) {
             if (err.name !== 'AbortError') {
-                console.log('Web Share failed:', err.message);
+                addLog(`⚠️ Web Share failed: ${err.message}`, 'warn');
             }
         }
     }
     
-    // ===== روش ۲: Cloudflare Worker + SDK downloadFile (ایتا) =====
+    // ===== روش ۲: Cloudflare Worker + SDK downloadFile =====
     if (isEitaaApp && window.Eitaa?.WebApp?.downloadFile) {
         const loading = showLoading(t('uploadingFile'));
         
@@ -275,24 +329,29 @@ async function downloadFile(blob, fileName) {
             const result = await uploadToFile(file, fileName);
             hideLoading(loading);
             
+            addLog(`📦 Got URL: ${result.url}`, 'info');
+            addLog('🚀 Calling Eitaa.WebApp.downloadFile...', 'info');
+            
             window.Eitaa.WebApp.downloadFile({
                 url: result.url,
                 file_name: fileName.endsWith('.pdf') ? fileName : fileName + '.pdf'
             });
             
             alert(t('downloadReady'));
+            addLog('✅ SDK downloadFile called', 'info');
             return;
             
         } catch (e) {
             hideLoading(loading);
-            console.error('Upload failed:', e.message);
+            addLog(`❌ Upload failed: ${e.message}`, 'error');
             alert('❌ خطا در آپلود فایل.');
         }
         
         return;
     }
     
-    // ===== روش ۳: دانلود مستقیم با Blob URL (دسکتاپ) =====
+    // ===== روش ۳: دانلود مستقیم (مرورگر) =====
+    addLog('💻 Direct download via Blob URL', 'info');
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -310,6 +369,7 @@ async function downloadFile(blob, fileName) {
         alert('✅ فایل دانلود شد!\n\n📁 نام فایل: ' + fileName);
     }, 300);
 }
+
 // ===== تابع اشتراک‌گذاری =====
 async function shareFile(blob, fileName) {
     const file = new File([blob], fileName, { type: blob.type });
