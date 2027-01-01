@@ -1,5 +1,5 @@
 ﻿// ===== اطلاعات نسخه =====
-const APP_VERSION = '2.9.4';
+const APP_VERSION = '2.9.5';
 const APP_BUILD_DATE = '1405/09/11';
 
 // ===== سیستم لاگ‌گیری =====
@@ -259,29 +259,68 @@ async function uploadToFile(file, fileName) {
 }
 
 // ===== تابع اصلی دانلود =====
+// ===== تابع اصلی دانلود (با FileSaver.js) =====
 async function downloadFile(blob, fileName) {
-    if (!blob || blob.size === 0) { alert('❌ خطا: فایل خالی است!'); return; }
-    addLog(`📄 Download: ${fileName}, Size: ${blob.size} bytes`, 'info');
-    const file = new File([blob], fileName, { type: 'application/pdf' });
-    
-    // روش ۱: Web Share API
-    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-            addLog('🔄 روش ۱: Web Share API...', 'info');
-            await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
-            addLog('✅ روش ۱ موفق بود', 'info');
-            return;
-        } catch (err) { if (err.name !== 'AbortError') addLog(`⚠️ روش ۱ شکست: ${err.message}`, 'warn'); }
+    if (!blob || blob.size === 0) {
+        alert('❌ خطا: فایل خالی است!');
+        return;
     }
     
-    // روش ۲: آپلود به Worker + Modal
+    addLog(`📄 Download: ${fileName}, Size: ${blob.size} bytes`, 'info');
+    
+    // روش ۱: Web Share API (موبایل)
+    if (navigator.share && navigator.canShare) {
+        const file = new File([blob], fileName, { type: 'application/pdf' });
+        if (navigator.canShare({ files: [file] })) {
+            try {
+                addLog('🔄 روش ۱: Web Share API...', 'info');
+                await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
+                addLog('✅ روش ۱ موفق بود', 'info');
+                return;
+            } catch (err) {
+                if (err.name !== 'AbortError') addLog(`⚠️ روش ۱ شکست: ${err.message}`, 'warn');
+            }
+        }
+    }
+    
+    // روش ۲: FileSaver.js (ذخیره مستقیم)
+    try {
+        addLog('🔄 روش ۲: FileSaver.js...', 'info');
+        
+        if (typeof saveAs !== 'undefined') {
+            saveAs(blob, fileName);
+            addLog('✅ فایل با FileSaver ذخیره شد', 'info');
+            alert('✅ فایل ذخیره شد!\n\n📁 نام فایل: ' + fileName);
+            return;
+        } else {
+            // Fallback: دانلود با Blob URL
+            addLog('⚠️ FileSaver موجود نیست، استفاده از Blob URL...', 'warn');
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = fileName;
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            setTimeout(() => {
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+            }, 1000);
+            addLog('✅ دانلود با Blob URL انجام شد', 'info');
+            alert('✅ فایل در حال دانلود است...\n\n📁 نام فایل: ' + fileName);
+            return;
+        }
+    } catch (err) {
+        addLog(`❌ روش ۲ شکست: ${err.message}`, 'error');
+    }
+    
+    // روش ۳: آپلود به Worker + Modal (fallback نهایی)
     if (isEitaaApp) {
         const loading = showLoading(t('uploadingFile'));
         try {
-            const result = await uploadToFile(file, fileName);
+            const result = await uploadToFile(blob, fileName);
             hideLoading(loading);
             addLog(`📦 URL: ${result.url}`, 'info');
-            addLog('📋 نمایش Modal...', 'info');
             showDownloadModal(result.url, fileName);
             return;
         } catch (e) {
@@ -292,22 +331,6 @@ async function downloadFile(blob, fileName) {
         }
     }
     
-    // روش ۳: دانلود مستقیم (دسکتاپ)
-    if (!isEitaaApp) {
-        try {
-            addLog('💻 روش ۳: دانلود مستقیم...', 'info');
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = fileName;
-            link.style.display = 'none';
-            document.body.appendChild(link);
-            link.click();
-            setTimeout(() => { document.body.removeChild(link); URL.revokeObjectURL(url); }, 100);
-            setTimeout(() => alert('✅ فایل دانلود شد!\n\n📁 ' + fileName), 300);
-        } catch (e) { addLog(`❌ روش ۳ شکست: ${e.message}`, 'error'); alert('❌ خطا در دانلود فایل.'); }
-        return;
-    }
     alert('❌ دانلود ممکن نیست.');
 }
 
