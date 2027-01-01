@@ -364,9 +364,7 @@ async function uploadToFile(file, fileName) {
     return { url: data.url, service: 'Cloudflare' };
 }
 
-// ===== تابع اصلی دانلود (نسخه نهایی - دانلود مستقیم) =====
-// ===== تابع اصلی دانلود (بدون خروج از برنامک) =====
-// ===== تابع اصلی دانلود (نسخه نهایی - ۶ روش) =====
+// ===== تابع اصلی دانلود (نسخه نهایی - ساده و مطمئن) =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
@@ -376,7 +374,7 @@ async function downloadFile(blob, fileName) {
     addLog(`📄 Download: ${fileName}, Size: ${blob.size} bytes`, 'info');
     const file = new File([blob], fileName, { type: 'application/pdf' });
     
-    // ===== روش ۱: Web Share API =====
+    // ===== روش ۱: Web Share API (در موبایل کار می‌کند) =====
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
             addLog('🔄 روش ۱: Web Share API...', 'info');
@@ -388,7 +386,7 @@ async function downloadFile(blob, fileName) {
         }
     }
     
-    // ===== روش ۲ تا ۶: فقط در ایتا =====
+    // ===== روش ۲: آپلود به Worker + Modal (همیشه کار می‌کند) =====
     if (isEitaaApp) {
         const loading = showLoading(t('uploadingFile'));
         
@@ -398,86 +396,8 @@ async function downloadFile(blob, fileName) {
             
             addLog(`📦 URL: ${result.url}`, 'info');
             
-            // ===== روش ۲: fetch + blob + click =====
-            try {
-                addLog('🔄 روش ۲: fetch + blob...', 'info');
-                const response = await fetch(result.url);
-                if (response.ok) {
-                    const fileBlob = await response.blob();
-                    const fileUrl = URL.createObjectURL(fileBlob);
-                    const link = document.createElement('a');
-                    link.href = fileUrl;
-                    link.download = fileName;
-                    link.style.display = 'none';
-                    document.body.appendChild(link);
-                    link.click();
-                    setTimeout(() => {
-                        document.body.removeChild(link);
-                        URL.revokeObjectURL(fileUrl);
-                    }, 2000);
-                    addLog('✅ روش ۲ موفق بود', 'info');
-                    alert('✅ فایل در حال دانلود است...\n\n📁 ' + fileName);
-                    return;
-                }
-            } catch (err) {
-                addLog(`⚠️ روش ۲ شکست: ${err.message}`, 'warn');
-            }
-            
-            // ===== روش ۳: iframe مخفی =====
-            try {
-                addLog('🔄 روش ۳: iframe مخفی...', 'info');
-                const iframe = document.createElement('iframe');
-                iframe.style.display = 'none';
-                iframe.style.width = '0';
-                iframe.style.height = '0';
-                iframe.style.border = 'none';
-                iframe.src = result.url;
-                document.body.appendChild(iframe);
-                setTimeout(() => {
-                    if (iframe.parentNode) document.body.removeChild(iframe);
-                }, 10000);
-                addLog('✅ روش ۳ موفق بود', 'info');
-                alert('✅ فایل در حال دانلود است...\n\n📁 ' + fileName);
-                return;
-            } catch (err) {
-                addLog(`⚠️ روش ۳ شکست: ${err.message}`, 'warn');
-            }
-            
-            // ===== روش ۴: sendData به ایتا =====
-            try {
-                if (window.Eitaa?.WebApp?.sendData) {
-                    addLog('🔄 روش ۴: sendData...', 'info');
-                    window.Eitaa.WebApp.sendData(JSON.stringify({
-                        action: 'download',
-                        url: result.url,
-                        fileName: fileName
-                    }));
-                    addLog('✅ روش ۴ موفق بود', 'info');
-                    alert('✅ لینک به چت ایتا ارسال شد!\n\nلطفاً روی لینک در چت کلیک کنید.');
-                    return;
-                }
-            } catch (err) {
-                addLog(`⚠️ روش ۴ شکست: ${err.message}`, 'warn');
-            }
-            
-            // ===== روش ۵: downloadFile SDK =====
-            try {
-                if (window.Eitaa?.WebApp?.downloadFile) {
-                    addLog('🔄 روش ۵: SDK downloadFile...', 'info');
-                    window.Eitaa.WebApp.downloadFile({
-                        url: result.url,
-                        file_name: fileName
-                    });
-                    addLog('✅ روش ۵ موفق بود', 'info');
-                    alert('✅ فایل آماده دانلود است!');
-                    return;
-                }
-            } catch (err) {
-                addLog(`⚠️ روش ۵ شکست: ${err.message}`, 'warn');
-            }
-            
-            // ===== روش ۶: Modal با لینک قابل کپی (fallback نهایی) =====
-            addLog('⚠️ همه روش‌ها شکست خورد - نمایش Modal', 'warn');
+            // فقط Modal نمایش بده (بدون تلاش برای دانلود خودکار)
+            addLog('📋 نمایش Modal با لینک...', 'info');
             showDownloadModal(result.url, fileName, false);
             return;
             
@@ -489,10 +409,10 @@ async function downloadFile(blob, fileName) {
         }
     }
     
-    // ===== روش ۷: دانلود مستقیم (دسکتاپ) =====
+    // ===== روش ۳: دانلود مستقیم (دسکتاپ) =====
     if (!isEitaaApp) {
         try {
-            addLog('💻 روش ۷: دانلود مستقیم...', 'info');
+            addLog('💻 روش ۳: دانلود مستقیم...', 'info');
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
@@ -506,7 +426,7 @@ async function downloadFile(blob, fileName) {
             }, 100);
             setTimeout(() => alert('✅ فایل دانلود شد!\n\n📁 ' + fileName), 300);
         } catch (e) {
-            addLog(`❌ روش ۷ شکست: ${e.message}`, 'error');
+            addLog(`❌ روش ۳ شکست: ${e.message}`, 'error');
             alert('❌ خطا در دانلود فایل.');
         }
         return;
