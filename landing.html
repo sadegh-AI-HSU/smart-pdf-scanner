@@ -1,0 +1,378 @@
+﻿<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>اسکنر هوشمند PDF - تبدیل عکس به PDF</title>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Vazirmatn', Tahoma, Arial, sans-serif;
+            background: linear-gradient(135deg, #0a1628 0%, #1a2f4e 100%);
+            color: white;
+            min-height: 100vh;
+            line-height: 1.8;
+        }
+        
+        /* هدر */
+        .hero {
+            text-align: center;
+            padding: 60px 20px 40px;
+            background: linear-gradient(135deg, rgba(74,144,226,0.2), rgba(0,136,204,0.2));
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .hero-logo {
+            font-size: 80px;
+            margin-bottom: 20px;
+            animation: bounce 2s infinite;
+        }
+        
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .hero h1 {
+            font-size: 36px;
+            margin-bottom: 15px;
+            background: linear-gradient(135deg, #4A90E2, #00d4ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .hero p {
+            font-size: 18px;
+            color: #a0b8d8;
+            max-width: 600px;
+            margin: 0 auto 30px;
+        }
+        
+        .hero-btn {
+            display: inline-block;
+            background: linear-gradient(135deg, #4A90E2, #0088cc);
+            color: white;
+            text-decoration: none;
+            padding: 16px 40px;
+            border-radius: 50px;
+            font-size: 18px;
+            font-weight: bold;
+            box-shadow: 0 4px 20px rgba(74,144,226,0.5);
+            transition: all 0.3s;
+            font-family: inherit;
+        }
+        
+        .hero-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 30px rgba(74,144,226,0.7);
+        }
+        
+        /* ویژگی‌ها */
+        .features {
+            padding: 60px 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .features h2 {
+            text-align: center;
+            font-size: 28px;
+            margin-bottom: 40px;
+            color: #4A90E2;
+        }
+        
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 25px;
+        }
+        
+        .feature-card {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            transition: all 0.3s;
+        }
+        
+        .feature-card:hover {
+            transform: translateY(-5px);
+            background: rgba(74,144,226,0.1);
+            border-color: rgba(74,144,226,0.3);
+        }
+        
+        .feature-icon {
+            font-size: 45px;
+            margin-bottom: 15px;
+        }
+        
+        .feature-card h3 {
+            font-size: 18px;
+            margin-bottom: 10px;
+            color: #4A90E2;
+        }
+        
+        .feature-card p {
+            font-size: 14px;
+            color: #a0b8d8;
+        }
+        
+        /* اسکرین‌شات‌ها */
+        .screenshots {
+            padding: 60px 20px;
+            background: rgba(0,0,0,0.3);
+            text-align: center;
+        }
+        
+        .screenshots h2 {
+            font-size: 28px;
+            margin-bottom: 40px;
+            color: #4A90E2;
+        }
+        
+        .screenshots-grid {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            flex-wrap: wrap;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        
+        .screenshot-item {
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            padding: 15px;
+            border: 1px solid rgba(255,255,255,0.1);
+            max-width: 250px;
+        }
+        
+        .screenshot-item img {
+            width: 100%;
+            border-radius: 10px;
+        }
+        
+        .screenshot-item p {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #a0b8d8;
+        }
+        
+        /* راهنما */
+        .guide {
+            padding: 60px 20px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        
+        .guide h2 {
+            text-align: center;
+            font-size: 28px;
+            margin-bottom: 40px;
+            color: #4A90E2;
+        }
+        
+        .guide-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .guide-step {
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+            background: rgba(255,255,255,0.05);
+            padding: 20px;
+            border-radius: 12px;
+            border-right: 4px solid #4A90E2;
+        }
+        
+        .step-number {
+            background: linear-gradient(135deg, #4A90E2, #0088cc);
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+        
+        .step-content h3 {
+            font-size: 16px;
+            margin-bottom: 5px;
+            color: white;
+        }
+        
+        .step-content p {
+            font-size: 14px;
+            color: #a0b8d8;
+        }
+        
+        /* فوتر */
+        .footer {
+            text-align: center;
+            padding: 30px 20px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            color: #8090a8;
+            font-size: 14px;
+        }
+        
+        .footer a {
+            color: #4A90E2;
+            text-decoration: none;
+        }
+        
+        /* ریسپانسیو */
+        @media (max-width: 768px) {
+            .hero h1 { font-size: 28px; }
+            .hero p { font-size: 16px; }
+            .hero-logo { font-size: 60px; }
+            .features h2, .screenshots h2, .guide h2 { font-size: 24px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- هدر -->
+    <section class="hero">
+        <div class="hero-logo">📄</div>
+        <h1>اسکنر هوشمند PDF</h1>
+        <p>
+            دستیار همه‌کاره شما برای تبدیل عکس، متن و صدا به فایل PDF حرفه‌ای
+            <br>
+            با پشتیبانی از OCR فارسی، قالب‌های آماده و تاریخ شمسی
+        </p>
+        <a href="index.html" class="hero-btn">🚀 ورود به برنامک</a>
+    </section>
+
+    <!-- ویژگی‌ها -->
+    <section class="features">
+        <h2>✨ ویژگی‌های برتر</h2>
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">📷</div>
+                <h3>اسکنر عکس</h3>
+                <p>تبدیل چندین عکس به یک فایل PDF با کیفیت بالا و تنظیمات حرفه‌ای</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🎨</div>
+                <h3>۵ قالب آماده</h3>
+                <p>رزومه، فاکتور، کارت ویزیت، گواهی و فرم اداری با طراحی حرفه‌ای</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🔍</div>
+                <h3>OCR فارسی</h3>
+                <p>استخراج متن از عکس با پشتیبانی از زبان فارسی، عربی و انگلیسی</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🎤</div>
+                <h3>تبدیل صدا به متن</h3>
+                <p>ضبط صدا و تبدیل خودکار به متن با پشتیبانی از چندین زبان</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">📝</div>
+                <h3>متن به PDF</h3>
+                <p>تبدیل متن تایپ‌شده به فایل PDF با تنظیمات فونت و رنگ دلخواه</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">📅</div>
+                <h3>تاریخ شمسی</h3>
+                <p>پشتیبانی کامل از تاریخ شمسی در قالب‌ها و فاکتورها</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🌙</div>
+                <h3>حالت تاریک</h3>
+                <p>رابط کاربری زیبا با پشتیبانی از حالت روشن و تاریک</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🌐</div>
+                <h3>دو زبانه</h3>
+                <p>پشتیبانی کامل از زبان فارسی و انگلیسی با تغییر آسان</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">📚</div>
+                <h3>تاریخچه</h3>
+                <p>ذخیره خودکار تاریخچه PDFهای ساخته شده برای دسترسی سریع</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- اسکرین‌شات‌ها -->
+    <section class="screenshots">
+        <h2>📱 نمای برنامک</h2>
+        <div class="screenshots-grid">
+            <div class="screenshot-item">
+                <div style="background: linear-gradient(135deg, #1a2f4e, #0a1628); height: 400px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 60px;">📷</div>
+                <p>تب اسکنر عکس</p>
+            </div>
+            <div class="screenshot-item">
+                <div style="background: linear-gradient(135deg, #1a2f4e, #0a1628); height: 400px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 60px;">🎨</div>
+                <p>قالب‌های آماده</p>
+            </div>
+            <div class="screenshot-item">
+                <div style="background: linear-gradient(135deg, #1a2f4e, #0a1628); height: 400px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 60px;">🔍</div>
+                <p>OCR فارسی</p>
+            </div>
+            <div class="screenshot-item">
+                <div style="background: linear-gradient(135deg, #1a2f4e, #0a1628); height: 400px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 60px;">🎤</div>
+                <p>تبدیل صدا به متن</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- راهنما -->
+    <section class="guide">
+        <h2>📖 راهنمای استفاده</h2>
+        <div class="guide-steps">
+            <div class="guide-step">
+                <div class="step-number">۱</div>
+                <div class="step-content">
+                    <h3>انتخاب عکس</h3>
+                    <p>عکس‌های مورد نظر خود را از گالری انتخاب کنید یا با دوربین بگیرید</p>
+                </div>
+            </div>
+            <div class="guide-step">
+                <div class="step-number">۲</div>
+                <div class="step-content">
+                    <h3>تنظیمات PDF</h3>
+                    <p>اندازه صفحه، جهت و کیفیت را تنظیم کنید</p>
+                </div>
+            </div>
+            <div class="guide-step">
+                <div class="step-number">۳</div>
+                <div class="step-content">
+                    <h3>تبدیل به PDF</h3>
+                    <p>روی دکمه "تبدیل به PDF" کلیک کنید و چند ثانیه صبر کنید</p>
+                </div>
+            </div>
+            <div class="guide-step">
+                <div class="step-number">۴</div>
+                <div class="step-content">
+                    <h3>دانلود یا ارسال</h3>
+                    <p>فایل PDF را دانلود کنید یا مستقیماً در ایتا به اشتراک بگذارید</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- فوتر -->
+    <footer class="footer">
+        <p>
+            ساخته شده با ❤️ برای کاربران ایرانی
+            <br>
+            نسخه 2.9.1 | 1405/09/11
+        </p>
+        <p style="margin-top: 10px;">
+            <a href="index.html">ورود به برنامک</a>
+        </p>
+    </footer>
+</body>
+</html>
