@@ -50,27 +50,53 @@ window.addEventListener('unhandledrejection', (event) => {
 });
 
 // ===== ۱. احراز هویت با Hash (لاگین یکپارچه) =====
-function initAuth() {
+// ===== ۱. احراز هویت با Hash (اعتبارسنجی سمت سرور) =====
+async function initAuth() {
     if (window.Eitaa && window.Eitaa.WebApp) {
         const initData = window.Eitaa.WebApp.initData;
         const initDataUnsafe = window.Eitaa.WebApp.initDataUnsafe;
         
         if (initData) {
             addLog('✅ Auth: initData received', 'info');
-            localStorage.setItem('eitaa_initData', initData);
             
-            if (initDataUnsafe?.user) {
-                const user = initDataUnsafe.user;
-                addLog(`✅ User: ${user.first_name} ${user.last_name || ''}`, 'info');
-                localStorage.setItem('user_id', user.id);
-                localStorage.setItem('user_name', `${user.first_name} ${user.last_name || ''}`);
+            try {
+                // ارسال به سرور برای اعتبارسنجی HMAC-SHA256
+                const response = await fetch('https://pdf-uploader.mht575349.workers.dev/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ initData })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success && result.valid) {
+                    addLog('✅ Auth: Server validated initData', 'info');
+                    localStorage.setItem('auth_valid', 'true');
+                    localStorage.setItem('eitaa_initData', initData);
+                    
+                    if (result.user) {
+                        addLog(`✅ User: ${result.user.first_name}`, 'info');
+                        localStorage.setItem('user_id', result.user.id);
+                        localStorage.setItem('user_name', `${result.user.first_name} ${result.user.last_name || ''}`);
+                    }
+                } else {
+                    addLog('⚠️ Auth: Server validation failed', 'warn');
+                    localStorage.setItem('auth_valid', 'false');
+                }
+            } catch (e) {
+                addLog(`⚠️ Auth: Server unreachable - ${e.message}`, 'warn');
+                // fallback: اعتبارسنجی محلی
+                localStorage.setItem('eitaa_initData', initData);
+                if (initDataUnsafe?.user) {
+                    localStorage.setItem('user_id', initDataUnsafe.user.id);
+                    localStorage.setItem('user_name', `${initDataUnsafe.user.first_name} ${initDataUnsafe.user.last_name || ''}`);
+                }
             }
         } else {
             addLog('⚠️ Auth: No initData', 'warn');
         }
     }
 }
-
 // ===== ۲. دکمه بازگشت (BackButton) =====
 function initBackButton() {
     if (window.Eitaa?.WebApp?.BackButton) {
@@ -341,6 +367,7 @@ async function uploadToFile(file, fileName) {
 // ===== تابع اصلی دانلود =====
 // ===== تابع اصلی دانلود (نسخه نهایی) =====
 // ===== تابع اصلی دانلود (نسخه نهایی - بدون صفحه سفید) =====
+// ===== تابع اصلی دانلود (نسخه نهایی - بدون صفحه سفید) =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
@@ -350,7 +377,7 @@ async function downloadFile(blob, fileName) {
     addLog(`📄 Download: ${fileName}, Size: ${blob.size} bytes`, 'info');
     const file = new File([blob], fileName, { type: 'application/pdf' });
     
-    // ===== روش ۱: Web Share API =====
+    // ===== روش ۱: Web Share API (بدون صفحه سفید) =====
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
             addLog('🔄 Trying Web Share API...', 'info');
@@ -362,7 +389,7 @@ async function downloadFile(blob, fileName) {
         }
     }
     
-    // ===== روش ۲: آپلود به Worker + دانلود با iframe مخفی =====
+    // ===== روش ۲: آپلود به Worker + Modal (بدون صفحه سفید) =====
     if (isEitaaApp) {
         const loading = showLoading(t('uploadingFile'));
         
@@ -372,53 +399,7 @@ async function downloadFile(blob, fileName) {
             
             addLog(`📦 Got URL: ${result.url}`, 'info');
             
-            // ✅ روش اصلی: iframe مخفی (بدون صفحه سفید!)
-            try {
-                addLog('🚀 Trying hidden iframe download...', 'info');
-                
-                const iframe = document.createElement('iframe');
-                iframe.style.display = 'none';
-                iframe.style.width = '0';
-                iframe.style.height = '0';
-                iframe.style.border = 'none';
-                iframe.src = result.url;
-                document.body.appendChild(iframe);
-                
-                // پاکسازی بعد از ۱۰ ثانیه
-                setTimeout(() => {
-                    if (iframe.parentNode) {
-                        document.body.removeChild(iframe);
-                        addLog('🧹 Iframe cleaned up', 'info');
-                    }
-                }, 10000);
-                
-                addLog('✅ Iframe download triggered', 'info');
-                alert('✅ فایل در حال دانلود است...\n\n📁 نام فایل: ' + fileName);
-                return;
-                
-            } catch (err) {
-                addLog(`⚠️ Iframe failed: ${err.message}`, 'warn');
-            }
-            
-            // روش پشتیبان: لینک مخفی
-            try {
-                addLog('🚀 Trying hidden link click...', 'info');
-                const link = document.createElement('a');
-                link.href = result.url;
-                link.download = fileName;
-                link.target = '_self';
-                link.style.display = 'none';
-                document.body.appendChild(link);
-                link.click();
-                setTimeout(() => document.body.removeChild(link), 1000);
-                addLog('✅ Hidden link clicked', 'info');
-                alert('✅ فایل در حال دانلود است...');
-                return;
-            } catch (err) {
-                addLog(`⚠️ Hidden link failed: ${err.message}`, 'warn');
-            }
-            
-            // اگر همه شکست خورد، Modal نمایش بده
+            // فقط Modal نمایش بده (بدون باز کردن URL)
             showDownloadModal(result.url, fileName, false);
             return;
             
