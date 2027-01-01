@@ -49,6 +49,69 @@ window.addEventListener('unhandledrejection', (event) => {
     addLog(`خطای Promise: ${event.reason}`, 'error');
 });
 
+// ===== ۱. احراز هویت با Hash (لاگین یکپارچه) =====
+function initAuth() {
+    if (window.Eitaa && window.Eitaa.WebApp) {
+        const initData = window.Eitaa.WebApp.initData;
+        const initDataUnsafe = window.Eitaa.WebApp.initDataUnsafe;
+        
+        if (initData) {
+            addLog('✅ Auth: initData received', 'info');
+            localStorage.setItem('eitaa_initData', initData);
+            
+            if (initDataUnsafe?.user) {
+                const user = initDataUnsafe.user;
+                addLog(`✅ User: ${user.first_name} ${user.last_name || ''}`, 'info');
+                localStorage.setItem('user_id', user.id);
+                localStorage.setItem('user_name', `${user.first_name} ${user.last_name || ''}`);
+            }
+        } else {
+            addLog('⚠️ Auth: No initData', 'warn');
+        }
+    }
+}
+
+// ===== ۲. دکمه بازگشت (BackButton) =====
+function initBackButton() {
+    if (window.Eitaa?.WebApp?.BackButton) {
+        const backButton = window.Eitaa.WebApp.BackButton;
+        
+        backButton.onClick(() => {
+            addLog('🔙 BackButton clicked', 'info');
+            
+            const activeTab = document.querySelector('.menu-btn.active');
+            if (activeTab && activeTab.dataset.tab !== 'scanner') {
+                document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+                
+                document.querySelector('[data-tab="scanner"]').classList.add('active');
+                document.getElementById('scannerTab').classList.add('active');
+                
+                backButton.hide();
+            } else {
+                if (window.Eitaa.WebApp.close) {
+                    window.Eitaa.WebApp.close();
+                }
+            }
+        });
+        
+        addLog('✅ BackButton initialized', 'info');
+    }
+}
+
+function updateBackButton() {
+    if (window.Eitaa?.WebApp?.BackButton) {
+        const activeTab = document.querySelector('.menu-btn.active');
+        const backButton = window.Eitaa.WebApp.BackButton;
+        
+        if (activeTab && activeTab.dataset.tab !== 'scanner') {
+            backButton.show();
+        } else {
+            backButton.hide();
+        }
+    }
+}
+
 // ===== بررسی SDK ایتا =====
 const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 let isEitaaApp = false;
@@ -208,13 +271,11 @@ function updateTranslations() {
     document.documentElement.dir = currentLang === 'fa' ? 'rtl' : 'ltr';
 }
 
-// ===== نمایش نسخه =====
 const versionDisplay = document.getElementById('versionDisplay');
 if (versionDisplay) {
     versionDisplay.textContent = `نسخه ${APP_VERSION} | ${APP_BUILD_DATE}`;
 }
 
-// ===== توابع کمکی =====
 function showLoading(text) {
     const div = document.createElement('div');
     div.id = 'downloadLoading';
@@ -237,7 +298,6 @@ function hideLoading(el) {
     if (el && el.parentNode) el.parentNode.removeChild(el);
 }
 
-// ===== تابع بازگشت به ایتا =====
 function backToEitaa() {
     if (window.Eitaa && window.Eitaa.WebApp) {
         try {
@@ -252,62 +312,41 @@ function backToEitaa() {
     alert('برای بازگشت به ایتا، دکمه Back گوشی خود را فشار دهید.');
 }
 
-// ===== نمایش دکمه بازگشت فقط در WebView ایتا =====
 if (isEitaaApp) {
     const backBar = document.getElementById('eitaaBackBar');
     const floatingBack = document.getElementById('eitaaFloatingBack');
-    
     if (backBar) backBar.classList.add('show');
     if (floatingBack) floatingBack.classList.add('show');
-    
     document.body.classList.add('eitaa-mode');
 }
 
-// ===== آپلود به Cloudflare Worker (KV) =====
+// ===== آپلود به Cloudflare Worker =====
 async function uploadToFile(file, fileName) {
     if (!fileName.toLowerCase().endsWith('.pdf')) {
         fileName = fileName + '.pdf';
     }
-    
     const WORKER_URL = 'https://pdf-uploader.mht575349.workers.dev/upload';
-    
     addLog(`📤 Uploading to Cloudflare Worker...`, 'info');
-    
     const formData = new FormData();
     formData.append('file', file, fileName);
     formData.append('fileName', fileName);
-    
-    const response = await fetch(WORKER_URL, {
-        method: 'POST',
-        body: formData
-    });
-    
-    if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-    }
-    
+    const response = await fetch(WORKER_URL, { method: 'POST', body: formData });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
-    
-    if (!data.success || !data.url) {
-        throw new Error(data.error || 'Upload failed');
-    }
-    
+    if (!data.success || !data.url) throw new Error(data.error || 'Upload failed');
     addLog(`✅ Upload complete: ${data.url}`, 'info');
     return { url: data.url, service: 'Cloudflare' };
 }
 
-// ===== تابع اصلی دانلود (بدون خروج از برنامک) =====
+// ===== تابع اصلی دانلود =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
         return;
     }
-    
     addLog(`📄 Download: ${fileName}, Size: ${blob.size} bytes`, 'info');
-    
     const file = new File([blob], fileName, { type: 'application/pdf' });
     
-    // ===== روش ۱: Web Share API (موبایل) =====
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
             addLog('🔄 Trying Web Share API...', 'info');
@@ -315,23 +354,16 @@ async function downloadFile(blob, fileName) {
             addLog('✅ Shared via Web Share API', 'info');
             return;
         } catch (err) {
-            if (err.name !== 'AbortError') {
-                addLog(`⚠️ Web Share failed: ${err.message}`, 'warn');
-            }
+            if (err.name !== 'AbortError') addLog(`⚠️ Web Share failed: ${err.message}`, 'warn');
         }
     }
     
-    // ===== روش ۲: آپلود به Worker + SDK downloadFile =====
     if (isEitaaApp) {
         const loading = showLoading(t('uploadingFile'));
-        
         try {
             const result = await uploadToFile(file, fileName);
             hideLoading(loading);
-            
             addLog(`📦 Got URL: ${result.url}`, 'info');
-            
-            // تلاش با SDK downloadFile
             if (window.Eitaa?.WebApp?.downloadFile) {
                 try {
                     addLog('🚀 Trying SDK downloadFile...', 'info');
@@ -340,22 +372,14 @@ async function downloadFile(blob, fileName) {
                         file_name: fileName.endsWith('.pdf') ? fileName : fileName + '.pdf'
                     });
                     addLog('✅ SDK downloadFile called', 'info');
-                    
-                    // نمایش لینک برای کپی (بدون باز کردن در مرورگر)
-                    setTimeout(() => {
-                        showDownloadModal(result.url, fileName, true);
-                    }, 2000);
-                    
+                    setTimeout(() => showDownloadModal(result.url, fileName, true), 2000);
                     return;
                 } catch (err) {
                     addLog(`⚠️ SDK failed: ${err.message}`, 'warn');
                 }
             }
-            
-            // اگر SDK کار نکرد، فقط لینک را نشان بده
             showDownloadModal(result.url, fileName, false);
             return;
-            
         } catch (e) {
             hideLoading(loading);
             addLog(`❌ Upload failed: ${e.message}`, 'error');
@@ -364,7 +388,6 @@ async function downloadFile(blob, fileName) {
         }
     }
     
-    // ===== روش ۳: دانلود مستقیم (دسکتاپ) =====
     if (!isEitaaApp) {
         try {
             addLog('💻 Direct download via Blob URL', 'info');
@@ -375,146 +398,72 @@ async function downloadFile(blob, fileName) {
             link.style.display = 'none';
             document.body.appendChild(link);
             link.click();
-            
             setTimeout(() => {
                 document.body.removeChild(link);
                 URL.revokeObjectURL(url);
             }, 100);
-            
-            setTimeout(() => {
-                alert('✅ فایل دانلود شد!\n\n📁 نام فایل: ' + fileName);
-            }, 300);
-            
+            setTimeout(() => alert('✅ فایل دانلود شد!\n\n📁 نام فایل: ' + fileName), 300);
         } catch (e) {
             addLog(`❌ Direct download failed: ${e.message}`, 'error');
             alert('❌ خطا در دانلود فایل.');
         }
         return;
     }
-    
-    // ===== در ایتا: فقط لینک را نشان بده =====
     alert('❌ دانلود مستقیم در ایتا ممکن نیست.\n\nلطفاً از دکمه "ارسال به ایتا" استفاده کنید.');
 }
 
-// ===== Modal نمایش لینک (بدون دکمه "باز کردن" در مرورگر) =====
 function showDownloadModal(url, fileName, sdkCalled) {
     const oldModal = document.getElementById('downloadModal');
     if (oldModal) oldModal.remove();
-    
     const modal = document.createElement('div');
     modal.id = 'downloadModal';
     modal.style.cssText = `
-        position: fixed;
-        top: 0; left: 0; right: 0; bottom: 0;
-        background: rgba(0,0,0,0.85);
-        backdrop-filter: blur(10px);
-        z-index: 999999;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        padding: 20px;
+        position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(0,0,0,0.85); backdrop-filter: blur(10px);
+        z-index: 999999; display: flex; justify-content: center;
+        align-items: center; padding: 20px;
         font-family: 'Vazirmatn', Tahoma, Arial, sans-serif;
     `;
-    
-    const statusText = sdkCalled 
-        ? 'اگر دانلود شروع نشد، لینک زیر را کپی کنید' 
-        : 'لینک زیر را کپی کنید';
-    
+    const statusText = sdkCalled ? 'اگر دانلود شروع نشد، لینک زیر را کپی کنید' : 'لینک زیر را کپی کنید';
     modal.innerHTML = `
-        <div style="
-            background: linear-gradient(135deg, #1a2f4e, #0a1628);
-            color: white;
-            border-radius: 20px;
-            padding: 25px;
-            max-width: 450px;
-            width: 100%;
-            box-shadow: 0 20px 60px rgba(0,136,204,0.4);
-            border: 1px solid rgba(255,255,255,0.1);
-        ">
+        <div style="background: linear-gradient(135deg, #1a2f4e, #0a1628); color: white;
+            border-radius: 20px; padding: 25px; max-width: 450px; width: 100%;
+            box-shadow: 0 20px 60px rgba(0,136,204,0.4); border: 1px solid rgba(255,255,255,0.1);">
             <div style="text-align: center; margin-bottom: 20px;">
                 <div style="font-size: 50px; margin-bottom: 10px;">📥</div>
                 <h3 style="font-size: 18px; margin: 0 0 8px 0; color: #4A90E2;">
                     ${sdkCalled ? 'دانلود در حال انجام...' : 'فایل PDF آماده است!'}
                 </h3>
-                <p style="font-size: 13px; color: #a0b8d8; margin: 0;">
-                    ${statusText}
-                </p>
+                <p style="font-size: 13px; color: #a0b8d8; margin: 0;">${statusText}</p>
             </div>
-            
-            <div style="
-                background: rgba(0,0,0,0.3);
-                border: 1px solid rgba(255,255,255,0.1);
-                border-radius: 10px;
-                padding: 12px;
-                margin-bottom: 15px;
-                word-break: break-all;
-                font-size: 11px;
-                font-family: monospace;
-                color: #7fd1ff;
-                max-height: 80px;
-                overflow-y: auto;
-                user-select: all;
-                -webkit-user-select: all;
-                cursor: text;
-            " id="downloadUrlBox" onclick="selectUrlText()">
-                ${url}
-            </div>
-            
+            <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1);
+                border-radius: 10px; padding: 12px; margin-bottom: 15px; word-break: break-all;
+                font-size: 11px; font-family: monospace; color: #7fd1ff; max-height: 80px;
+                overflow-y: auto; user-select: all; -webkit-user-select: all; cursor: text;"
+                id="downloadUrlBox" onclick="selectUrlText()">${url}</div>
             <button onclick="copyDownloadUrl('${url.replace(/'/g, "\\'")}')" style="
-                width: 100%;
-                background: linear-gradient(135deg, #4A90E2, #0088cc);
-                color: white;
-                border: none;
-                padding: 14px;
-                border-radius: 10px;
-                font-size: 15px;
-                font-weight: bold;
-                cursor: pointer;
-                font-family: inherit;
-                box-shadow: 0 4px 15px rgba(74,144,226,0.4);
-                margin-bottom: 10px;
-            ">📋 کپی لینک</button>
-            
+                width: 100%; background: linear-gradient(135deg, #4A90E2, #0088cc);
+                color: white; border: none; padding: 14px; border-radius: 10px;
+                font-size: 15px; font-weight: bold; cursor: pointer; font-family: inherit;
+                box-shadow: 0 4px 15px rgba(74,144,226,0.4); margin-bottom: 10px;">📋 کپی لینک</button>
             <button onclick="closeDownloadModal()" style="
-                width: 100%;
-                background: rgba(255,255,255,0.1);
-                color: white;
-                border: 1px solid rgba(255,255,255,0.2);
-                padding: 12px;
-                border-radius: 10px;
-                font-size: 14px;
-                cursor: pointer;
-                font-family: inherit;
-            ">✕ بستن</button>
-            
-            <p style="
-                text-align: center;
-                margin: 15px 0 0 0;
-                font-size: 12px;
-                color: #8090a8;
-            ">
-                📁 نام فایل: ${fileName}
-            </p>
-        </div>
-    `;
-    
+                width: 100%; background: rgba(255,255,255,0.1); color: white;
+                border: 1px solid rgba(255,255,255,0.2); padding: 12px; border-radius: 10px;
+                font-size: 14px; cursor: pointer; font-family: inherit;">✕ بستن</button>
+            <p style="text-align: center; margin: 15px 0 0 0; font-size: 12px; color: #8090a8;">
+                📁 نام فایل: ${fileName}</p>
+        </div>`;
     document.body.appendChild(modal);
 }
 
-// ===== کپی URL =====
 function copyDownloadUrl(url) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(() => {
-            showCopySuccess();
-        }).catch(() => {
-            fallbackCopy(url);
-        });
+        navigator.clipboard.writeText(url).then(() => showCopySuccess()).catch(() => fallbackCopy(url));
     } else {
         fallbackCopy(url);
     }
 }
 
-// ===== fallback برای مرورگرهای قدیمی =====
 function fallbackCopy(text) {
     const textarea = document.createElement('textarea');
     textarea.value = text;
@@ -530,7 +479,6 @@ function fallbackCopy(text) {
     document.body.removeChild(textarea);
 }
 
-// ===== انتخاب متن URL =====
 function selectUrlText() {
     const box = document.getElementById('downloadUrlBox');
     if (box) {
@@ -542,34 +490,23 @@ function selectUrlText() {
     }
 }
 
-// ===== پیام موفقیت کپی =====
 function showCopySuccess() {
     const toast = document.createElement('div');
     toast.textContent = '✅ لینک کپی شد!';
     toast.style.cssText = `
-        position: fixed;
-        top: 20px;
-        left: 50%;
-        transform: translateX(-50%);
-        background: linear-gradient(135deg, #4caf50, #2e7d32);
-        color: white;
-        padding: 12px 24px;
-        border-radius: 30px;
-        font-size: 14px;
-        font-weight: bold;
-        z-index: 9999999;
-        box-shadow: 0 4px 20px rgba(76,175,80,0.5);
+        position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+        background: linear-gradient(135deg, #4caf50, #2e7d32); color: white;
+        padding: 12px 24px; border-radius: 30px; font-size: 14px; font-weight: bold;
+        z-index: 9999999; box-shadow: 0 4px 20px rgba(76,175,80,0.5);
         font-family: 'Vazirmatn', Tahoma;
     `;
     document.body.appendChild(toast);
-    
     setTimeout(() => {
         toast.style.opacity = '0';
         setTimeout(() => toast.remove(), 300);
     }, 2000);
 }
 
-// ===== بستن Modal =====
 function closeDownloadModal() {
     const modal = document.getElementById('downloadModal');
     if (modal) {
@@ -578,31 +515,25 @@ function closeDownloadModal() {
     }
 }
 
-// ===== تابع اشتراک‌گذاری =====
 async function shareFile(blob, fileName) {
     const file = new File([blob], fileName, { type: blob.type });
-    
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
             await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
             return;
         } catch (err) {}
     }
-    
     await downloadFile(blob, fileName);
 }
 
 async function shareText(text) {
     if (navigator.share) {
-        try {
-            await navigator.share({ title: 'Text', text: text });
-        } catch (err) {}
+        try { await navigator.share({ title: 'Text', text: text }); } catch (err) {}
     } else {
         navigator.clipboard.writeText(text).then(() => alert(t('textCopied')));
     }
 }
 
-// ===== صفحه خوش‌آمدگویی =====
 const welcomeOverlay = document.getElementById('welcomeOverlay');
 const welcomeStartBtn = document.getElementById('welcomeStartBtn');
 const hasSeenWelcome = localStorage.getItem('hasSeenWelcome');
@@ -633,7 +564,6 @@ function showCongratulations() {
     alert(message);
 }
 
-// ===== متغیرهای اصلی =====
 let images = [];
 let generatedPdf = null;
 let generatedPdfName = '';
@@ -652,7 +582,6 @@ const defaultPhotos = {
     female: 'data:image/svg+xml;base64,' + btoa(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200"><rect width="200" height="200" fill="#E91E63"/><circle cx="100" cy="75" r="40" fill="#FFF"/><path d="M 30 180 Q 30 110 100 110 Q 170 110 170 180 L 170 200 L 30 200 Z" fill="#FFF"/><path d="M 60 50 Q 100 20 140 50 Q 150 70 140 90 Q 100 70 60 90 Q 50 70 60 50 Z" fill="#FFF"/></svg>`)
 };
 
-// ===== عناصر DOM =====
 const uploadArea = document.getElementById('uploadArea');
 const fileInput = document.getElementById('fileInput');
 const cameraInput = document.getElementById('cameraInput');
@@ -675,7 +604,6 @@ const resetBtn = document.getElementById('resetBtn');
 const themeToggle = document.getElementById('themeToggle');
 const langSelect = document.getElementById('langSelect');
 
-// ===== مدیریت زبان =====
 langSelect.addEventListener('change', (e) => {
     currentLang = e.target.value;
     updateTranslations();
@@ -688,17 +616,16 @@ if (savedLang) {
     updateTranslations();
 }
 
-// ===== مدیریت تب‌ها =====
 document.querySelectorAll('.menu-btn').forEach(btn => {
     btn.addEventListener('click', () => {
         document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
         document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
         btn.classList.add('active');
         document.getElementById(btn.dataset.tab + 'Tab').classList.add('active');
+        setTimeout(updateBackButton, 100);
     });
 });
 
-// ===== حالت تاریک =====
 themeToggle.addEventListener('click', () => {
     const currentTheme = document.documentElement.getAttribute('data-theme');
     const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
@@ -712,7 +639,6 @@ if (savedTheme) {
     themeToggle.textContent = savedTheme === 'dark' ? '☀️' : '🌙';
 }
 
-// ===== آپلود عکس =====
 selectBtn.addEventListener('click', (e) => { e.stopPropagation(); fileInput.click(); });
 cameraBtn.addEventListener('click', (e) => { e.stopPropagation(); cameraInput.click(); });
 uploadArea.addEventListener('click', () => fileInput.click());
@@ -726,7 +652,6 @@ uploadArea.addEventListener('drop', (e) => {
 fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
 cameraInput.addEventListener('change', (e) => handleFiles(e.target.files));
 
-// ===== پردازش تصویر =====
 async function processImageWithOrientation(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -735,18 +660,14 @@ async function processImageWithOrientation(file) {
                 let orientation = 1;
                 try {
                     const exifData = await exifr.parse(file);
-                    if (exifData && exifData.Orientation) {
-                        orientation = exifData.Orientation;
-                    }
+                    if (exifData && exifData.Orientation) orientation = exifData.Orientation;
                 } catch (err) {}
-                
                 const img = new Image();
                 img.onload = () => {
                     const canvas = document.createElement('canvas');
                     const ctx = canvas.getContext('2d');
                     let width = img.width;
                     let height = img.height;
-                    
                     if ([5,6,7,8].includes(orientation)) {
                         canvas.width = height;
                         canvas.height = width;
@@ -754,7 +675,6 @@ async function processImageWithOrientation(file) {
                         canvas.width = width;
                         canvas.height = height;
                     }
-                    
                     switch (orientation) {
                         case 2: ctx.transform(-1, 0, 0, 1, width, 0); break;
                         case 3: ctx.transform(-1, 0, 0, -1, width, height); break;
@@ -765,22 +685,17 @@ async function processImageWithOrientation(file) {
                         case 8: ctx.transform(0, -1, 1, 0, 0, width); break;
                         default: ctx.transform(1, 0, 0, 1, 0, 0);
                     }
-                    
                     ctx.drawImage(img, 0, 0);
-                    
-                    // بهینه‌سازی: محدود کردن سایز و کاهش کیفیت
                     const MAX_DIMENSION = 1600;
                     if (canvas.width > MAX_DIMENSION || canvas.height > MAX_DIMENSION) {
                         const scale = Math.min(MAX_DIMENSION / canvas.width, MAX_DIMENSION / canvas.height);
                         const newWidth = Math.floor(canvas.width * scale);
                         const newHeight = Math.floor(canvas.height * scale);
-                        
                         const tempCanvas = document.createElement('canvas');
                         tempCanvas.width = newWidth;
                         tempCanvas.height = newHeight;
                         const tempCtx = tempCanvas.getContext('2d');
                         tempCtx.drawImage(canvas, 0, 0, newWidth, newHeight);
-                        
                         resolve(tempCanvas.toDataURL('image/jpeg', 0.7));
                     } else {
                         resolve(canvas.toDataURL('image/jpeg', 0.7));
@@ -798,10 +713,8 @@ async function processImageWithOrientation(file) {
 async function handleFiles(files) {
     const imageFiles = Array.from(files).filter(file => file.type.startsWith('image/'));
     if (imageFiles.length === 0) { alert(t('selectAtLeastOne')); return; }
-    
     progressText.textContent = t('processingImage');
     progressContainer.style.display = 'block';
-    
     for (let i = 0; i < imageFiles.length; i++) {
         const file = imageFiles[i];
         try {
@@ -816,7 +729,6 @@ async function handleFiles(files) {
             reader.readAsDataURL(file);
         }
     }
-    
     progressContainer.style.display = 'none';
     updateUI();
 }
@@ -857,39 +769,29 @@ clearBtn.addEventListener('click', () => {
     if (confirm(t('sureDelete'))) { images = []; updateUI(); }
 });
 
-// ===== تبدیل به PDF (اسکنر) =====
 convertBtn.addEventListener('click', async () => {
     if (images.length === 0) { alert(t('selectAtLeastOne')); return; }
-
     const fileName = document.getElementById('fileName').value.trim() || 'document';
     const pageSize = document.getElementById('pageSize').value;
     const orientation = document.getElementById('orientation').value;
-
     progressContainer.style.display = 'block';
     actionSection.style.display = 'none';
     resultSection.style.display = 'none';
-
     try {
         const { jsPDF } = window.jspdf;
         let pdf = null;
-
         for (let i = 0; i < images.length; i++) {
             const img = images[i];
             const imgElement = await loadImage(img.data);
             const imgWidth = imgElement.width;
             const imgHeight = imgElement.height;
-
             let currentOrientation = orientation;
-            if (orientation === 'auto') {
-                currentOrientation = imgWidth > imgHeight ? 'landscape' : 'portrait';
-            }
-
+            if (orientation === 'auto') currentOrientation = imgWidth > imgHeight ? 'landscape' : 'portrait';
             if (i === 0) {
                 pdf = new jsPDF({ orientation: currentOrientation, unit: 'mm', format: pageSize, compress: true });
             } else {
                 pdf.addPage(pageSize, currentOrientation);
             }
-
             const pageWidth = pdf.internal.pageSize.getWidth();
             const pageHeight = pdf.internal.pageSize.getHeight();
             const margin = 10;
@@ -897,7 +799,6 @@ convertBtn.addEventListener('click', async () => {
             const availableHeight = pageHeight - (margin * 2);
             const imgRatio = imgWidth / imgHeight;
             const pageRatio = availableWidth / availableHeight;
-            
             let finalWidth, finalHeight;
             if (imgRatio > pageRatio) {
                 finalWidth = availableWidth;
@@ -906,27 +807,21 @@ convertBtn.addEventListener('click', async () => {
                 finalHeight = availableHeight;
                 finalWidth = availableHeight * imgRatio;
             }
-
             const x = margin + (availableWidth - finalWidth) / 2;
             const y = margin + (availableHeight - finalHeight) / 2;
-            
             pdf.addImage(img.data, 'JPEG', x, y, finalWidth, finalHeight, undefined, 'FAST');
-
             const progress = ((i + 1) / images.length) * 100;
             progressFill.style.width = progress + '%';
             progressText.textContent = `${t('converting')} ${i + 1} / ${images.length}`;
             await new Promise(resolve => setTimeout(resolve, 50));
         }
-
         generatedPdfName = `${fileName}.pdf`;
         generatedPdf = pdf.output('blob');
         lastGeneratedBlob = generatedPdf;
-        
         const sizeMB = (generatedPdf.size / (1024 * 1024)).toFixed(2);
         resultInfo.textContent = `${t('pdfCreated')} - ${sizeMB} MB`;
         progressContainer.style.display = 'none';
         resultSection.style.display = 'block';
-
         confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
         addToHistory(fileName, sizeMB, images.length);
     } catch (error) {
@@ -947,17 +842,12 @@ function loadImage(src) {
 }
 
 downloadBtn.addEventListener('click', () => {
-    if (generatedPdf) {
-        downloadFile(generatedPdf, generatedPdfName);
-    } else {
-        alert('❌ فایلی برای دانلود وجود ندارد!');
-    }
+    if (generatedPdf) downloadFile(generatedPdf, generatedPdfName);
+    else alert('❌ فایلی برای دانلود وجود ندارد!');
 });
 
 document.getElementById('shareBtnScanner').addEventListener('click', () => {
-    if (lastGeneratedBlob) {
-        shareFile(lastGeneratedBlob, generatedPdfName);
-    }
+    if (lastGeneratedBlob) shareFile(lastGeneratedBlob, generatedPdfName);
 });
 
 resetBtn.addEventListener('click', () => {
@@ -969,7 +859,6 @@ resetBtn.addEventListener('click', () => {
     updateUI();
 });
 
-// ===== OCR =====
 const ocrSelectBtn = document.getElementById('ocrSelectBtn');
 const ocrFileInput = document.getElementById('ocrFileInput');
 const ocrResult = document.getElementById('ocrResult');
@@ -987,7 +876,6 @@ ocrFileInput.addEventListener('change', async (e) => {
     ocrText.textContent = t('processing');
     ocrResult.style.display = 'block';
     ocrConfidence.textContent = '0%';
-
     const reader = new FileReader();
     reader.onload = async (event) => {
         try {
@@ -1010,12 +898,9 @@ copyTextBtn.addEventListener('click', () => {
 
 shareTextBtn.addEventListener('click', () => {
     const text = ocrText.textContent;
-    if (text && text !== t('processing') && text !== t('noTextFound')) {
-        shareText(text);
-    }
+    if (text && text !== t('processing') && text !== t('noTextFound')) shareText(text);
 });
 
-// ===== تاریخچه =====
 function addToHistory(name, size, pages) {
     const item = { name, size, pages, date: new Date().toLocaleString(currentLang === 'fa' ? 'fa-IR' : 'en-US') };
     history.unshift(item);
@@ -1041,7 +926,6 @@ function renderHistory() {
 }
 renderHistory();
 
-// ===== قالب‌ها =====
 const templates = {
     resume: {
         title: '💼 رزومه حرفه‌ای', titleEn: '💼 Professional Resume',
@@ -1118,13 +1002,10 @@ function openTemplate(templateName) {
     document.getElementById('templateForm').style.display = 'block';
     const templateLang = document.getElementById('templateLang').value;
     document.getElementById('formTitle').textContent = templateLang === 'fa' ? template.title : template.titleEn;
-    
     const photoGroup = document.getElementById('photoUploadGroup');
     photoGroup.style.display = template.hasPhoto ? 'block' : 'none';
-    
     const formFields = document.getElementById('formFields');
     formFields.innerHTML = '';
-    
     template.fields.forEach(field => {
         const group = document.createElement('div');
         group.className = 'form-group';
@@ -1144,7 +1025,6 @@ function openTemplate(templateName) {
         group.appendChild(input);
         formFields.appendChild(group);
     });
-    
     if (template.hasItems) {
         invoiceItems = [{ name: '', qty: 1, price: 0 }];
         const itemsSection = document.createElement('div');
@@ -1153,14 +1033,12 @@ function openTemplate(templateName) {
         itemsSection.innerHTML = `
             <label>📦 ${isFa ? 'آیتم‌های فاکتور' : 'Invoice Items'}</label>
             <table class="items-table">
-                <thead>
-                    <tr>
-                        <th>${isFa ? 'شرح' : 'Item'}</th>
-                        <th>${isFa ? 'تعداد' : 'Qty'}</th>
-                        <th>${isFa ? 'قیمت' : 'Price'}</th>
-                        <th>✕</th>
-                    </tr>
-                </thead>
+                <thead><tr>
+                    <th>${isFa ? 'شرح' : 'Item'}</th>
+                    <th>${isFa ? 'تعداد' : 'Qty'}</th>
+                    <th>${isFa ? 'قیمت' : 'Price'}</th>
+                    <th>✕</th>
+                </tr></thead>
                 <tbody id="invoiceItemsBody"></tbody>
             </table>
             <button class="btn-add-item" onclick="addInvoiceItem()">➕ ${isFa ? 'افزودن' : 'Add'}</button>
@@ -1168,7 +1046,6 @@ function openTemplate(templateName) {
         formFields.appendChild(itemsSection);
         renderInvoiceItems();
     }
-    
     useDefaultPhoto();
 }
 
@@ -1177,7 +1054,6 @@ function updateFormLabels() {
         const templateLang = document.getElementById('templateLang').value;
         const template = templates[currentTemplate];
         document.getElementById('formTitle').textContent = templateLang === 'fa' ? template.title : template.titleEn;
-        
         template.fields.forEach(field => {
             const input = document.getElementById(`field_${field.name}`);
             if (input) {
@@ -1188,7 +1064,6 @@ function updateFormLabels() {
                 }
             }
         });
-        
         const tbody = document.getElementById('invoiceItemsBody');
         if (tbody) renderInvoiceItems();
     }
@@ -1281,21 +1156,17 @@ function updateInvoiceItem(index, field, value) {
 function getFormattedDate(dateStr) {
     if (!dateStr) return '';
     const dateType = document.getElementById('dateType').value;
-    
     if (dateType === 'shamsi') {
         try {
             const d = new Date(dateStr);
             if (isNaN(d.getTime())) return dateStr;
-            
             const gy = d.getFullYear();
             const gm = d.getMonth() + 1;
             const gd = d.getDate();
-            
             const j = jalaali.toJalaali(gy, gm, gd);
             const jy = j.jy;
             const jm = String(j.jm).padStart(2, '0');
             const jd = String(j.jd).padStart(2, '0');
-            
             return `${jy}/${jm}/${jd}`;
         } catch (e) {
             return dateStr;
@@ -1310,7 +1181,6 @@ async function generateTemplatePDF() {
     const data = {};
     const templateLang = document.getElementById('templateLang').value;
     const primaryColor = document.getElementById('primaryColor').value;
-    
     for (const field of template.fields) {
         const input = document.getElementById(`field_${field.name}`);
         if (field.required && !input.value.trim()) {
@@ -1320,7 +1190,6 @@ async function generateTemplatePDF() {
         }
         data[field.name] = input.value.trim();
     }
-    
     if (template.hasItems) {
         data.items = invoiceItems.filter(item => item.name.trim() !== '');
         if (data.items.length === 0) {
@@ -1328,14 +1197,9 @@ async function generateTemplatePDF() {
             return;
         }
     }
-    
-    if (template.fields.find(f => f.name === 'date')) {
-        data.date = getFormattedDate(data.date);
-    }
-    
+    if (template.fields.find(f => f.name === 'date')) data.date = getFormattedDate(data.date);
     try {
         const htmlContent = getTemplateHTML(currentTemplate, data, templateLang, primaryColor);
-        
         const container = document.createElement('div');
         container.style.position = 'absolute';
         container.style.left = '-9999px';
@@ -1343,23 +1207,14 @@ async function generateTemplatePDF() {
         container.style.zIndex = '-1';
         container.innerHTML = htmlContent;
         document.body.appendChild(container);
-        
         await document.fonts.ready;
         await new Promise(resolve => setTimeout(resolve, 500));
-        
         const canvas = await html2canvas(container, {
-            scale: 2,
-            useCORS: true,
-            allowTaint: true,
-            backgroundColor: '#ffffff',
-            logging: false
+            scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff', logging: false
         });
-        
         document.body.removeChild(container);
-        
         const { jsPDF } = window.jspdf;
         const imgData = canvas.toDataURL('image/png');
-        
         let pdf;
         if (currentTemplate === 'card') {
             pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [90, 50], compress: true });
@@ -1373,15 +1228,11 @@ async function generateTemplatePDF() {
             const imgHeight = (canvas.height * imgWidth) / canvas.width;
             pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
         }
-        
         const blob = pdf.output('blob');
         const fileName = `${currentTemplate}_${Date.now()}.pdf`;
-        
         lastGeneratedBlob = blob;
         generatedPdfName = fileName;
-        
         await downloadFile(blob, fileName);
-        
         confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
         addToHistory(currentTemplate, (blob.size / (1024 * 1024)).toFixed(2), 1);
     } catch (error) {
@@ -1394,20 +1245,16 @@ function getTemplateHTML(templateName, data, lang, primaryColor) {
     const isFa = lang === 'fa';
     const dir = isFa ? 'rtl' : 'ltr';
     const fontFamily = "'Vazirmatn', Tahoma, Arial, sans-serif";
-    
     const defaultBg = `background: linear-gradient(135deg, ${backgroundColor} 0%, #ffffff 100%);`;
     const bgStyle = backgroundImage ?
         `background-image: url('${backgroundImage}'); background-size: cover; background-position: center;` :
         defaultBg;
-    
     let photoHTML = '';
     if (profilePhoto && (templateName === 'resume' || templateName === 'card')) {
         photoHTML = `<img src="${profilePhoto}" style="width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">`;
     }
-    
     const cardStyle = 'background: rgba(255,255,255,0.95); padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);';
     const textDark = 'color: #2c3e50;';
-    
     switch (templateName) {
         case 'resume':
             return `<div style="direction: ${dir}; font-family: ${fontFamily}; padding: 40px; ${bgStyle} min-height: 1100px; box-sizing: border-box;">
@@ -1423,7 +1270,6 @@ function getTemplateHTML(templateName, data, lang, primaryColor) {
                 ${data.education ? `<div style="margin-bottom: 25px; ${cardStyle}"><h3 style="color: ${primaryColor}; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px; margin-top: 0;">${isFa ? 'تحصیلات' : 'Education'}</h3><p style="line-height: 1.8; ${textDark}">${data.education.replace(/\n/g, '<br>')}</p></div>` : ''}
                 ${data.skills ? `<div style="margin-bottom: 25px; ${cardStyle}"><h3 style="color: ${primaryColor}; border-bottom: 2px solid ${primaryColor}; padding-bottom: 8px; margin-top: 0;">${isFa ? 'مهارت‌ها' : 'Skills'}</h3><p style="line-height: 1.8; ${textDark}">${data.skills.replace(/\n/g, '<br>')}</p></div>` : ''}
             </div>`;
-            
         case 'invoice':
             const total = data.items.reduce((sum, item) => sum + (item.qty * item.price), 0);
             return `<div style="direction: ${dir}; font-family: ${fontFamily}; padding: 40px; ${bgStyle} min-height: 1100px; box-sizing: border-box;">
@@ -1461,7 +1307,6 @@ function getTemplateHTML(templateName, data, lang, primaryColor) {
                 <div style="background-color: ${primaryColor}; color: white; padding: 20px; border-radius: 10px; text-align: ${isFa ? 'left' : 'right'}; font-size: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
                     <strong>${isFa ? 'جمع کل:' : 'Total:'} ${total.toLocaleString()} ${isFa ? 'تومان' : 'Toman'}</strong>
                 </div></div>`;
-            
         case 'card':
             return `<div style="direction: ${dir}; font-family: ${fontFamily}; width: 340px; height: 190px; ${bgStyle} border-radius: 15px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; color: white; box-shadow: 0 4px 15px rgba(0,0,0,0.2); box-sizing: border-box;">
                 <div style="display: flex; justify-content: space-between; align-items: flex-start;">
@@ -1475,7 +1320,6 @@ function getTemplateHTML(templateName, data, lang, primaryColor) {
                     ${data.website ? `<p style="margin: 3px 0;">🌐 ${data.website}</p>` : ''}
                     ${data.address ? `<p style="margin: 3px 0;">📍 ${data.address}</p>` : ''}
                 </div></div>`;
-            
         case 'certificate':
             return `<div style="direction: ${dir}; font-family: ${fontFamily}; padding: 60px; ${bgStyle} min-height: 800px; border: 8px double ${primaryColor}; position: relative; box-sizing: border-box;">
                 <div style="border: 2px solid ${primaryColor}; padding: 40px; min-height: 700px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; background: rgba(255,255,255,0.9);">
@@ -1496,7 +1340,6 @@ function getTemplateHTML(templateName, data, lang, primaryColor) {
                         </div>
                     </div>
                 </div></div>`;
-            
         case 'form':
             return `<div style="direction: ${dir}; font-family: ${fontFamily}; padding: 40px; ${bgStyle} min-height: 1100px; box-sizing: border-box;">
                 <div style="background-color: ${primaryColor}; color: white; padding: 25px; border-radius: 10px; text-align: center; margin-bottom: 30px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
@@ -1529,7 +1372,6 @@ function getTemplateHTML(templateName, data, lang, primaryColor) {
     }
 }
 
-// ===== تبدیل صدا به متن =====
 const recordBtn = document.getElementById('recordBtn');
 const voiceStatus = document.getElementById('voiceStatus');
 const voiceText = document.getElementById('voiceText');
@@ -1557,7 +1399,6 @@ if (!SpeechRecognition) {
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
-
     recognition.onstart = () => {
         isRecording = true;
         recordBtn.classList.add('recording');
@@ -1567,7 +1408,6 @@ if (!SpeechRecognition) {
         voiceStatus.innerHTML = '<span>🔴 در حال ضبط... صحبت کنید</span>';
         voiceResult.style.display = 'block';
     };
-
     recognition.onend = () => {
         isRecording = false;
         recordBtn.classList.remove('recording');
@@ -1577,7 +1417,6 @@ if (!SpeechRecognition) {
         voiceStatus.innerHTML = '<span>' + t('readyToRecord') + '</span>';
         voiceInterim.textContent = '';
     };
-
     recognition.onerror = (event) => {
         let errorMsg = '';
         switch (event.error) {
@@ -1590,7 +1429,6 @@ if (!SpeechRecognition) {
         voiceStatus.innerHTML = '<span style="color: var(--danger);">⚠️ ' + errorMsg + '</span>';
         if (isRecording) recognition.stop();
     };
-
     recognition.onresult = (event) => {
         let interimTranscript = '';
         for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -1656,7 +1494,6 @@ if (clearVoiceBtn) {
     });
 }
 
-// ===== تبدیل متن به PDF =====
 const textInput = document.getElementById('textInput');
 const textFileName = document.getElementById('textFileName');
 const textFontSize = document.getElementById('textFontSize');
@@ -1692,28 +1529,23 @@ if (convertTextBtn) {
             textInput.focus();
             return;
         }
-
         const fileName = textFileName.value.trim() || 'text-document';
         const fontSize = parseInt(textFontSize.value);
         const color = textColor.value;
         const bgColor = textBgColor.value;
-
         textProgressContainer.style.display = 'block';
         convertTextBtn.style.display = 'none';
         textResultSection.style.display = 'none';
         textProgressText.textContent = t('converting');
         textProgressFill.style.width = '50%';
-
         try {
             const isFa = currentLang === 'fa';
             const dir = isFa ? 'rtl' : 'ltr';
             const fontFamily = "'Vazirmatn', Tahoma, Arial, sans-serif";
-
             const htmlContent = `<div style="direction: ${dir}; font-family: ${fontFamily}; padding: 40px; background: ${bgColor}; min-height: 1100px; box-sizing: border-box;">
                 <div style="background: rgba(255,255,255,0.5); padding: 30px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
                     <div style="color: ${color}; font-size: ${fontSize}px; line-height: 2; white-space: pre-wrap; word-wrap: break-word;">${text.replace(/\n/g, '<br>')}</div>
                 </div></div>`;
-
             const container = document.createElement('div');
             container.style.position = 'absolute';
             container.style.left = '-9999px';
@@ -1721,46 +1553,35 @@ if (convertTextBtn) {
             container.style.zIndex = '-1';
             container.innerHTML = htmlContent;
             document.body.appendChild(container);
-
             await document.fonts.ready;
             await new Promise(resolve => setTimeout(resolve, 500));
-
             const canvas = await html2canvas(container, {
                 scale: 2, useCORS: true, allowTaint: true, backgroundColor: bgColor, logging: false
             });
-
             document.body.removeChild(container);
-
             const { jsPDF } = window.jspdf;
             const imgData = canvas.toDataURL('image/png');
-            
             const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
             const imgWidth = 210;
             const imgHeight = (canvas.height * imgWidth) / canvas.width;
-            
             const pageHeight = 297;
             let heightLeft = imgHeight;
             let position = 0;
-
             pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
             heightLeft -= pageHeight;
-
             while (heightLeft > 0) {
                 position = heightLeft - imgHeight;
                 pdf.addPage();
                 pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
                 heightLeft -= pageHeight;
             }
-
             textGeneratedPdfName = `${fileName}.pdf`;
             textGeneratedPdf = pdf.output('blob');
-            
             const sizeMB = (textGeneratedPdf.size / (1024 * 1024)).toFixed(2);
             textResultInfo.textContent = `${t('pdfCreated')} - ${sizeMB} MB`;
             textProgressContainer.style.display = 'none';
             textResultSection.style.display = 'block';
             convertTextBtn.style.display = 'flex';
-
             confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
             addToHistory(fileName, sizeMB, 1);
         } catch (error) {
@@ -1794,5 +1615,9 @@ if (textResetBtn) {
     });
 }
 
+// ===== راه‌اندازی اولیه =====
 updateUI();
 updateTranslations();
+initAuth();
+initBackButton();
+updateBackButton();
