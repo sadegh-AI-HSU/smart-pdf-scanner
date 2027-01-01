@@ -362,79 +362,124 @@ async function uploadToFile(file, fileName) {
     return { url: data.url, service: 'Cloudflare' };
 }
 
-// ===== تابع اصلی دانلود (نسخه نهایی - ساده و مطمئن) =====
-async function downloadFile(blob, fileName) {
-    if (!blob || blob.size === 0) {
-        alert('❌ خطا: فایل خالی است!');
-        return;
-    }
+// ===== توابع Modal دانلود =====
+function showDownloadModal(url, fileName, sdkCalled) {
+    const oldModal = document.getElementById('downloadModal');
+    if (oldModal) oldModal.remove();
     
-    addLog(`📄 Download: ${fileName}, Size: ${blob.size} bytes`, 'info');
-    const file = new File([blob], fileName, { type: 'application/pdf' });
+    const modal = document.createElement('div');
+    modal.id = 'downloadModal';
+    modal.style.cssText = `
+        position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(0,0,0,0.85); backdrop-filter: blur(10px);
+        z-index: 999999; display: flex; justify-content: center;
+        align-items: center; padding: 20px;
+        font-family: 'Vazirmatn', Tahoma, Arial, sans-serif;
+    `;
     
-    // ===== روش ۱: Web Share API =====
-    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-            addLog('🔄 روش ۱: Web Share API...', 'info');
-            await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
-            addLog('✅ روش ۱ موفق بود', 'info');
-            return;
-        } catch (err) {
-            if (err.name !== 'AbortError') addLog(`⚠️ روش ۱ شکست: ${err.message}`, 'warn');
-        }
-    }
-    
-    // ===== روش ۲: آپلود به Worker + نمایش لینک =====
-    if (isEitaaApp) {
-        const loading = showLoading(t('uploadingFile'));
-        
-        try {
-            const result = await uploadToFile(file, fileName);
-            hideLoading(loading);
+    modal.innerHTML = `
+        <div style="background: linear-gradient(135deg, #1a2f4e, #0a1628); color: white;
+            border-radius: 20px; padding: 25px; max-width: 450px; width: 100%;
+            box-shadow: 0 20px 60px rgba(0,136,204,0.4); border: 1px solid rgba(255,255,255,0.1);">
             
-            addLog(`📦 URL: ${result.url}`, 'info');
+            <div style="text-align: center; margin-bottom: 20px;">
+                <div style="font-size: 50px; margin-bottom: 10px;">📥</div>
+                <h3 style="font-size: 18px; margin: 0 0 8px 0; color: #4A90E2;">
+                    فایل PDF آماده است!
+                </h3>
+                <p style="font-size: 13px; color: #a0b8d8; margin: 0;">
+                    لینک را کپی کرده و در مرورگر باز کنید
+                </p>
+            </div>
             
-            // نمایش لینک با alert ساده
-            const message = `✅ فایل آماده دانلود است!\n\n📁 نام فایل: ${fileName}\n\n🔗 لینک دانلود:\n${result.url}\n\nلطفاً لینک را کپی کرده و در مرورگر باز کنید.`;
-            alert(message);
+            <div style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1);
+                border-radius: 10px; padding: 12px; margin-bottom: 15px; word-break: break-all;
+                font-size: 11px; font-family: monospace; color: #7fd1ff; max-height: 80px;
+                overflow-y: auto; user-select: all; -webkit-user-select: all; cursor: text;"
+                id="downloadUrlBox" onclick="selectUrlText()">${url}</div>
             
-            addLog('✅ لینک نمایش داده شد', 'info');
-            return;
+            <button onclick="copyDownloadUrl('${url.replace(/'/g, "\\'")}')" style="
+                width: 100%; background: linear-gradient(135deg, #4A90E2, #0088cc);
+                color: white; border: none; padding: 14px; border-radius: 10px;
+                font-size: 15px; font-weight: bold; cursor: pointer; font-family: inherit;
+                box-shadow: 0 4px 15px rgba(74,144,226,0.4); margin-bottom: 10px;">📋 کپی لینک</button>
             
-        } catch (e) {
-            hideLoading(loading);
-            addLog(`❌ Upload failed: ${e.message}`, 'error');
-            alert('❌ خطا در آپلود فایل.\n\n' + e.message);
-            return;
-        }
-    }
+            <button onclick="window.open('${url}', '_blank')" style="
+                width: 100%; background: linear-gradient(135deg, #4caf50, #2e7d32);
+                color: white; border: none; padding: 14px; border-radius: 10px;
+                font-size: 15px; font-weight: bold; cursor: pointer; font-family: inherit;
+                box-shadow: 0 4px 15px rgba(76,175,80,0.4); margin-bottom: 10px;">🌐 باز کردن در مرورگر</button>
+            
+            <button onclick="closeDownloadModal()" style="
+                width: 100%; background: rgba(255,255,255,0.1); color: white;
+                border: 1px solid rgba(255,255,255,0.2); padding: 12px; border-radius: 10px;
+                font-size: 14px; cursor: pointer; font-family: inherit;">✕ بستن</button>
+            
+            <p style="text-align: center; margin: 15px 0 0 0; font-size: 12px; color: #8090a8;">
+                📁 نام فایل: ${fileName}</p>
+        </div>`;
     
-    // ===== روش ۳: دانلود مستقیم (دسکتاپ) =====
-    if (!isEitaaApp) {
-        try {
-            addLog('💻 روش ۳: دانلود مستقیم...', 'info');
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = fileName;
-            link.style.display = 'none';
-            document.body.appendChild(link);
-            link.click();
-            setTimeout(() => {
-                document.body.removeChild(link);
-                URL.revokeObjectURL(url);
-            }, 100);
-            setTimeout(() => alert('✅ فایل دانلود شد!\n\n📁 ' + fileName), 300);
-        } catch (e) {
-            addLog(`❌ روش ۳ شکست: ${e.message}`, 'error');
-            alert('❌ خطا در دانلود فایل.');
-        }
-        return;
-    }
-    
-    alert('❌ دانلود ممکن نیست.');
+    document.body.appendChild(modal);
 }
 
+function copyDownloadUrl(url) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => showCopySuccess()).catch(() => fallbackCopy(url));
+    } else {
+        fallbackCopy(url);
+    }
+}
+
+function fallbackCopy(text) {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.style.cssText = 'position:fixed;top:-1000px;';
+    document.body.appendChild(textarea);
+    textarea.select();
+    try {
+        document.execCommand('copy');
+        showCopySuccess();
+    } catch (err) {
+        alert('❌ کپی ناموفق بود.');
+    }
+    document.body.removeChild(textarea);
+}
+
+function selectUrlText() {
+    const box = document.getElementById('downloadUrlBox');
+    if (box) {
+        const range = document.createRange();
+        range.selectNodeContents(box);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+    }
+}
+
+function showCopySuccess() {
+    const toast = document.createElement('div');
+    toast.textContent = '✅ لینک کپی شد!';
+    toast.style.cssText = `
+        position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+        background: linear-gradient(135deg, #4caf50, #2e7d32); color: white;
+        padding: 12px 24px; border-radius: 30px; font-size: 14px; font-weight: bold;
+        z-index: 9999999; box-shadow: 0 4px 20px rgba(76,175,80,0.5);
+        font-family: 'Vazirmatn', Tahoma;
+    `;
+    document.body.appendChild(toast);
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+    }, 2000);
+}
+
+function closeDownloadModal() {
+    const modal = document.getElementById('downloadModal');
+    if (modal) {
+        modal.style.opacity = '0';
+        setTimeout(() => modal.remove(), 300);
+    }
+}
 async function shareFile(blob, fileName) {
     const file = new File([blob], fileName, { type: blob.type });
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
