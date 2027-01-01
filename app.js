@@ -339,14 +339,17 @@ async function uploadToFile(file, fileName) {
 }
 
 // ===== تابع اصلی دانلود =====
+// ===== تابع اصلی دانلود (اصلاح‌شده) =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
         return;
     }
+    
     addLog(`📄 Download: ${fileName}, Size: ${blob.size} bytes`, 'info');
     const file = new File([blob], fileName, { type: 'application/pdf' });
     
+    // ===== روش ۱: Web Share API =====
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
             addLog('🔄 Trying Web Share API...', 'info');
@@ -358,12 +361,30 @@ async function downloadFile(blob, fileName) {
         }
     }
     
+    // ===== روش ۲: آپلود به Worker + باز کردن با openLink =====
     if (isEitaaApp) {
         const loading = showLoading(t('uploadingFile'));
+        
         try {
             const result = await uploadToFile(file, fileName);
             hideLoading(loading);
+            
             addLog(`📦 Got URL: ${result.url}`, 'info');
+            
+            // تلاش با openLink
+            if (window.Eitaa?.WebApp?.openLink) {
+                try {
+                    addLog('🚀 Trying Eitaa.WebApp.openLink...', 'info');
+                    window.Eitaa.WebApp.openLink(result.url);
+                    addLog('✅ openLink called successfully', 'info');
+                    alert('✅ فایل در حال دانلود است...');
+                    return;
+                } catch (err) {
+                    addLog(`⚠️ openLink failed: ${err.message}`, 'warn');
+                }
+            }
+            
+            // تلاش با downloadFile (اگر openLink کار نکرد)
             if (window.Eitaa?.WebApp?.downloadFile) {
                 try {
                     addLog('🚀 Trying SDK downloadFile...', 'info');
@@ -372,14 +393,17 @@ async function downloadFile(blob, fileName) {
                         file_name: fileName.endsWith('.pdf') ? fileName : fileName + '.pdf'
                     });
                     addLog('✅ SDK downloadFile called', 'info');
-                    setTimeout(() => showDownloadModal(result.url, fileName, true), 2000);
+                    alert('✅ فایل آماده دانلود است!');
                     return;
                 } catch (err) {
-                    addLog(`⚠️ SDK failed: ${err.message}`, 'warn');
+                    addLog(`⚠️ downloadFile failed: ${err.message}`, 'warn');
                 }
             }
+            
+            // اگر هیچ‌کدام کار نکرد، لینک را نشان بده
             showDownloadModal(result.url, fileName, false);
             return;
+            
         } catch (e) {
             hideLoading(loading);
             addLog(`❌ Upload failed: ${e.message}`, 'error');
@@ -388,6 +412,7 @@ async function downloadFile(blob, fileName) {
         }
     }
     
+    // ===== روش ۳: دانلود مستقیم (دسکتاپ) =====
     if (!isEitaaApp) {
         try {
             addLog('💻 Direct download via Blob URL', 'info');
@@ -398,18 +423,24 @@ async function downloadFile(blob, fileName) {
             link.style.display = 'none';
             document.body.appendChild(link);
             link.click();
+            
             setTimeout(() => {
                 document.body.removeChild(link);
                 URL.revokeObjectURL(url);
             }, 100);
-            setTimeout(() => alert('✅ فایل دانلود شد!\n\n📁 نام فایل: ' + fileName), 300);
+            
+            setTimeout(() => {
+                alert('✅ فایل دانلود شد!\n\n📁 نام فایل: ' + fileName);
+            }, 300);
+            
         } catch (e) {
             addLog(`❌ Direct download failed: ${e.message}`, 'error');
             alert('❌ خطا در دانلود فایل.');
         }
         return;
     }
-    alert('❌ دانلود مستقیم در ایتا ممکن نیست.\n\nلطفاً از دکمه "ارسال به ایتا" استفاده کنید.');
+    
+    alert('❌ دانلود مستقیم در ایتا ممکن نیست.');
 }
 
 function showDownloadModal(url, fileName, sdkCalled) {
