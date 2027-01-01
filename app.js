@@ -364,11 +364,7 @@ async function uploadToFile(file, fileName) {
     return { url: data.url, service: 'Cloudflare' };
 }
 
-// ===== تابع اصلی دانلود =====
-// ===== تابع اصلی دانلود (نسخه نهایی) =====
-// ===== تابع اصلی دانلود (نسخه نهایی - بدون صفحه سفید) =====
-// ===== تابع اصلی دانلود (نسخه نهایی - بدون صفحه سفید) =====
-// ===== تابع اصلی دانلود (نسخه نهایی) =====
+// ===== تابع اصلی دانلود (نسخه نهایی - دانلود مستقیم) =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
@@ -378,7 +374,7 @@ async function downloadFile(blob, fileName) {
     addLog(`📄 Download: ${fileName}, Size: ${blob.size} bytes`, 'info');
     const file = new File([blob], fileName, { type: 'application/pdf' });
     
-    // ===== روش ۱: Web Share API (بهترین روش برای موبایل) =====
+    // ===== روش ۱: Web Share API =====
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
             addLog('🔄 Trying Web Share API...', 'info');
@@ -390,44 +386,7 @@ async function downloadFile(blob, fileName) {
         }
     }
     
-    // ===== روش ۲: sendData به ایتا (ارسال لینک به چت) =====
-    if (isEitaaApp && window.Eitaa?.WebApp?.sendData) {
-        const loading = showLoading(t('uploadingFile'));
-        
-        try {
-            const result = await uploadToFile(file, fileName);
-            hideLoading(loading);
-            
-            addLog(`📦 Got URL: ${result.url}`, 'info');
-            
-            // ارسال لینک به چت ایتا
-            try {
-                addLog('🚀 Trying sendData...', 'info');
-                window.Eitaa.WebApp.sendData(JSON.stringify({
-                    action: 'download',
-                    url: result.url,
-                    fileName: fileName
-                }));
-                addLog('✅ sendData called', 'info');
-                alert('✅ لینک دانلود به چت ایتا ارسال شد!\n\nلطفاً روی لینک در چت کلیک کنید.');
-                return;
-            } catch (err) {
-                addLog(`⚠️ sendData failed: ${err.message}`, 'warn');
-            }
-            
-            // اگر sendData کار نکرد، Modal نمایش بده
-            showDownloadModal(result.url, fileName, false);
-            return;
-            
-        } catch (e) {
-            hideLoading(loading);
-            addLog(`❌ Upload failed: ${e.message}`, 'error');
-            alert('❌ خطا در آپلود فایل.\n\n' + e.message);
-            return;
-        }
-    }
-    
-    // ===== روش ۳: آپلود + Modal (fallback نهایی) =====
+    // ===== روش ۲: آپلود به Worker + دانلود مستقیم =====
     if (isEitaaApp) {
         const loading = showLoading(t('uploadingFile'));
         
@@ -437,7 +396,44 @@ async function downloadFile(blob, fileName) {
             
             addLog(`📦 Got URL: ${result.url}`, 'info');
             
-            // Modal با لینک قابل کپی
+            // دانلود فایل از Worker
+            try {
+                addLog('🚀 Downloading file from Worker...', 'info');
+                
+                const response = await fetch(result.url);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
+                const fileBlob = await response.blob();
+                const fileUrl = URL.createObjectURL(fileBlob);
+                
+                // ایجاد لینک مخفی و کلیک
+                const link = document.createElement('a');
+                link.href = fileUrl;
+                link.download = fileName;
+                link.style.display = 'none';
+                document.body.appendChild(link);
+                
+                addLog('📥 Triggering download...', 'info');
+                link.click();
+                
+                setTimeout(() => {
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(fileUrl);
+                    addLog('🧹 Cleaned up', 'info');
+                }, 1000);
+                
+                addLog('✅ Download triggered', 'info');
+                alert('✅ فایل در حال دانلود است...\n\n📁 نام فایل: ' + fileName);
+                return;
+                
+            } catch (err) {
+                addLog(`⚠️ Direct download failed: ${err.message}`, 'warn');
+            }
+            
+            // اگر دانلود مستقیم کار نکرد، Modal نمایش بده
             showDownloadModal(result.url, fileName, false);
             return;
             
@@ -449,7 +445,7 @@ async function downloadFile(blob, fileName) {
         }
     }
     
-    // ===== روش ۴: دانلود مستقیم (دسکتاپ) =====
+    // ===== روش ۳: دانلود مستقیم (دسکتاپ) =====
     if (!isEitaaApp) {
         try {
             addLog('💻 Direct download via Blob URL', 'info');
