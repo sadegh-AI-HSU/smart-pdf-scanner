@@ -340,6 +340,7 @@ async function uploadToFile(file, fileName) {
 
 // ===== تابع اصلی دانلود =====
 // ===== تابع اصلی دانلود (نسخه نهایی) =====
+// ===== تابع اصلی دانلود (نسخه نهایی - بدون صفحه سفید) =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
@@ -361,7 +362,7 @@ async function downloadFile(blob, fileName) {
         }
     }
     
-    // ===== روش ۲: آپلود به Worker + دانلود =====
+    // ===== روش ۲: آپلود به Worker + دانلود با iframe مخفی =====
     if (isEitaaApp) {
         const loading = showLoading(t('uploadingFile'));
         
@@ -371,62 +372,53 @@ async function downloadFile(blob, fileName) {
             
             addLog(`📦 Got URL: ${result.url}`, 'info');
             
-            // تلاش ۱: openLink (اگر پشتیبانی شود)
-            if (window.Eitaa?.WebApp?.openLink) {
-                try {
-                    addLog('🚀 Trying Eitaa.WebApp.openLink...', 'info');
-                    window.Eitaa.WebApp.openLink(result.url);
-                    addLog('✅ openLink called', 'info');
-                    alert('✅ فایل در حال دانلود است...');
-                    return;
-                } catch (err) {
-                    addLog(`⚠️ openLink failed: ${err.message}`, 'warn');
-                }
-            }
-            
-            // تلاش ۲: downloadFile (اگر پشتیبانی شود)
-            if (window.Eitaa?.WebApp?.downloadFile) {
-                try {
-                    addLog('🚀 Trying SDK downloadFile...', 'info');
-                    window.Eitaa.WebApp.downloadFile({
-                        url: result.url,
-                        file_name: fileName.endsWith('.pdf') ? fileName : fileName + '.pdf'
-                    });
-                    addLog('✅ SDK downloadFile called', 'info');
-                    alert('✅ فایل آماده دانلود است!');
-                    return;
-                } catch (err) {
-                    addLog(`⚠️ downloadFile failed: ${err.message}`, 'warn');
-                }
-            }
-            
-            // تلاش ۳: window.location.href (روش اصلی)
+            // ✅ روش اصلی: iframe مخفی (بدون صفحه سفید!)
             try {
-                addLog('🚀 Trying window.location.href...', 'info');
-                window.location.href = result.url;
-                addLog('✅ window.location.href called', 'info');
+                addLog('🚀 Trying hidden iframe download...', 'info');
+                
+                const iframe = document.createElement('iframe');
+                iframe.style.display = 'none';
+                iframe.style.width = '0';
+                iframe.style.height = '0';
+                iframe.style.border = 'none';
+                iframe.src = result.url;
+                document.body.appendChild(iframe);
+                
+                // پاکسازی بعد از ۱۰ ثانیه
+                setTimeout(() => {
+                    if (iframe.parentNode) {
+                        document.body.removeChild(iframe);
+                        addLog('🧹 Iframe cleaned up', 'info');
+                    }
+                }, 10000);
+                
+                addLog('✅ Iframe download triggered', 'info');
+                alert('✅ فایل در حال دانلود است...\n\n📁 نام فایل: ' + fileName);
                 return;
+                
             } catch (err) {
-                addLog(`⚠️ window.location.href failed: ${err.message}`, 'warn');
+                addLog(`⚠️ Iframe failed: ${err.message}`, 'warn');
             }
             
-            // تلاش ۴: ساخت لینک مخفی و کلیک
+            // روش پشتیبان: لینک مخفی
             try {
                 addLog('🚀 Trying hidden link click...', 'info');
                 const link = document.createElement('a');
                 link.href = result.url;
                 link.download = fileName;
+                link.target = '_self';
                 link.style.display = 'none';
                 document.body.appendChild(link);
                 link.click();
                 setTimeout(() => document.body.removeChild(link), 1000);
                 addLog('✅ Hidden link clicked', 'info');
+                alert('✅ فایل در حال دانلود است...');
                 return;
             } catch (err) {
                 addLog(`⚠️ Hidden link failed: ${err.message}`, 'warn');
             }
             
-            // اگر همه روش‌ها شکست خورد، لینک را نشان بده
+            // اگر همه شکست خورد، Modal نمایش بده
             showDownloadModal(result.url, fileName, false);
             return;
             
@@ -438,7 +430,7 @@ async function downloadFile(blob, fileName) {
         }
     }
     
-    // ===== روش ۵: دانلود مستقیم (دسکتاپ) =====
+    // ===== روش ۳: دانلود مستقیم (دسکتاپ) =====
     if (!isEitaaApp) {
         try {
             addLog('💻 Direct download via Blob URL', 'info');
