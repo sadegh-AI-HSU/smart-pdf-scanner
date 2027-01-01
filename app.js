@@ -1,5 +1,5 @@
 ﻿// ===== اطلاعات نسخه =====
-const APP_VERSION = '2.9.1';
+const APP_VERSION = '2.9.2';
 const APP_BUILD_DATE = '1405/09/11';
 
 // ===== سیستم لاگ‌گیری =====
@@ -366,6 +366,7 @@ async function uploadToFile(file, fileName) {
 
 // ===== تابع اصلی دانلود (نسخه نهایی - دانلود مستقیم) =====
 // ===== تابع اصلی دانلود (بدون خروج از برنامک) =====
+// ===== تابع اصلی دانلود (نسخه نهایی - ۶ روش) =====
 async function downloadFile(blob, fileName) {
     if (!blob || blob.size === 0) {
         alert('❌ خطا: فایل خالی است!');
@@ -373,24 +374,21 @@ async function downloadFile(blob, fileName) {
     }
     
     addLog(`📄 Download: ${fileName}, Size: ${blob.size} bytes`, 'info');
-    
     const file = new File([blob], fileName, { type: 'application/pdf' });
     
-    // ===== روش ۱: Web Share API (موبایل) =====
+    // ===== روش ۱: Web Share API =====
     if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
-            addLog('🔄 Trying Web Share API...', 'info');
+            addLog('🔄 روش ۱: Web Share API...', 'info');
             await navigator.share({ files: [file], title: 'Smart PDF Scanner', text: '📄 PDF' });
-            addLog('✅ Shared via Web Share API', 'info');
+            addLog('✅ روش ۱ موفق بود', 'info');
             return;
         } catch (err) {
-            if (err.name !== 'AbortError') {
-                addLog(`⚠️ Web Share failed: ${err.message}`, 'warn');
-            }
+            if (err.name !== 'AbortError') addLog(`⚠️ روش ۱ شکست: ${err.message}`, 'warn');
         }
     }
     
-    // ===== روش ۲: آپلود به Worker + SDK downloadFile =====
+    // ===== روش ۲ تا ۶: فقط در ایتا =====
     if (isEitaaApp) {
         const loading = showLoading(t('uploadingFile'));
         
@@ -398,30 +396,88 @@ async function downloadFile(blob, fileName) {
             const result = await uploadToFile(file, fileName);
             hideLoading(loading);
             
-            addLog(`📦 Got URL: ${result.url}`, 'info');
+            addLog(`📦 URL: ${result.url}`, 'info');
             
-            // تلاش با SDK downloadFile
-            if (window.Eitaa?.WebApp?.downloadFile) {
-                try {
-                    addLog('🚀 Trying SDK downloadFile...', 'info');
-                    window.Eitaa.WebApp.downloadFile({
-                        url: result.url,
-                        file_name: fileName.endsWith('.pdf') ? fileName : fileName + '.pdf'
-                    });
-                    addLog('✅ SDK downloadFile called', 'info');
-                    
-                    // نمایش لینک برای کپی (بدون باز کردن در مرورگر!)
+            // ===== روش ۲: fetch + blob + click =====
+            try {
+                addLog('🔄 روش ۲: fetch + blob...', 'info');
+                const response = await fetch(result.url);
+                if (response.ok) {
+                    const fileBlob = await response.blob();
+                    const fileUrl = URL.createObjectURL(fileBlob);
+                    const link = document.createElement('a');
+                    link.href = fileUrl;
+                    link.download = fileName;
+                    link.style.display = 'none';
+                    document.body.appendChild(link);
+                    link.click();
                     setTimeout(() => {
-                        showDownloadModal(result.url, fileName, true);
+                        document.body.removeChild(link);
+                        URL.revokeObjectURL(fileUrl);
                     }, 2000);
-                    
+                    addLog('✅ روش ۲ موفق بود', 'info');
+                    alert('✅ فایل در حال دانلود است...\n\n📁 ' + fileName);
                     return;
-                } catch (err) {
-                    addLog(`⚠️ SDK failed: ${err.message}`, 'warn');
                 }
+            } catch (err) {
+                addLog(`⚠️ روش ۲ شکست: ${err.message}`, 'warn');
             }
             
-            // اگر SDK کار نکرد، فقط لینک را نشان بده
+            // ===== روش ۳: iframe مخفی =====
+            try {
+                addLog('🔄 روش ۳: iframe مخفی...', 'info');
+                const iframe = document.createElement('iframe');
+                iframe.style.display = 'none';
+                iframe.style.width = '0';
+                iframe.style.height = '0';
+                iframe.style.border = 'none';
+                iframe.src = result.url;
+                document.body.appendChild(iframe);
+                setTimeout(() => {
+                    if (iframe.parentNode) document.body.removeChild(iframe);
+                }, 10000);
+                addLog('✅ روش ۳ موفق بود', 'info');
+                alert('✅ فایل در حال دانلود است...\n\n📁 ' + fileName);
+                return;
+            } catch (err) {
+                addLog(`⚠️ روش ۳ شکست: ${err.message}`, 'warn');
+            }
+            
+            // ===== روش ۴: sendData به ایتا =====
+            try {
+                if (window.Eitaa?.WebApp?.sendData) {
+                    addLog('🔄 روش ۴: sendData...', 'info');
+                    window.Eitaa.WebApp.sendData(JSON.stringify({
+                        action: 'download',
+                        url: result.url,
+                        fileName: fileName
+                    }));
+                    addLog('✅ روش ۴ موفق بود', 'info');
+                    alert('✅ لینک به چت ایتا ارسال شد!\n\nلطفاً روی لینک در چت کلیک کنید.');
+                    return;
+                }
+            } catch (err) {
+                addLog(`⚠️ روش ۴ شکست: ${err.message}`, 'warn');
+            }
+            
+            // ===== روش ۵: downloadFile SDK =====
+            try {
+                if (window.Eitaa?.WebApp?.downloadFile) {
+                    addLog('🔄 روش ۵: SDK downloadFile...', 'info');
+                    window.Eitaa.WebApp.downloadFile({
+                        url: result.url,
+                        file_name: fileName
+                    });
+                    addLog('✅ روش ۵ موفق بود', 'info');
+                    alert('✅ فایل آماده دانلود است!');
+                    return;
+                }
+            } catch (err) {
+                addLog(`⚠️ روش ۵ شکست: ${err.message}`, 'warn');
+            }
+            
+            // ===== روش ۶: Modal با لینک قابل کپی (fallback نهایی) =====
+            addLog('⚠️ همه روش‌ها شکست خورد - نمایش Modal', 'warn');
             showDownloadModal(result.url, fileName, false);
             return;
             
@@ -433,36 +489,30 @@ async function downloadFile(blob, fileName) {
         }
     }
     
-    // ===== روش ۳: دانلود مستقیم (دسکتاپ - فقط در مرورگر) =====
+    // ===== روش ۷: دانلود مستقیم (دسکتاپ) =====
     if (!isEitaaApp) {
         try {
-            addLog('💻 Direct download via Blob URL', 'info');
+            addLog('💻 روش ۷: دانلود مستقیم...', 'info');
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.download = fileName.endsWith('.pdf') ? fileName : fileName + '.pdf';
+            link.download = fileName;
             link.style.display = 'none';
             document.body.appendChild(link);
             link.click();
-            
             setTimeout(() => {
                 document.body.removeChild(link);
                 URL.revokeObjectURL(url);
             }, 100);
-            
-            setTimeout(() => {
-                alert('✅ فایل دانلود شد!\n\n📁 نام فایل: ' + fileName);
-            }, 300);
-            
+            setTimeout(() => alert('✅ فایل دانلود شد!\n\n📁 ' + fileName), 300);
         } catch (e) {
-            addLog(`❌ Direct download failed: ${e.message}`, 'error');
+            addLog(`❌ روش ۷ شکست: ${e.message}`, 'error');
             alert('❌ خطا در دانلود فایل.');
         }
         return;
     }
     
-    // ===== در ایتا: فقط لینک را نشان بده =====
-    alert('❌ دانلود مستقیم در ایتا ممکن نیست.\n\nلطفاً از دکمه "ارسال به ایتا" استفاده کنید.');
+    alert('❌ دانلود ممکن نیست.');
 }
 
 function showDownloadModal(url, fileName, sdkCalled) {
